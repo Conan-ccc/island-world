@@ -64,7 +64,7 @@ export async function run(ctx, { rounds }) {
           const word = r.words[k]; k += 1;
           ctx.sfx('pop'); if (word) ctx.speak(word);
           t.style.transform = 'scale(1.12)';
-          t.insertAdjacentHTML('beforeend', `<span class="count-badge">${r.tens ? k * 10 : (th.mode === 'count' && th.n > 10 ? 9 + k : k)}</span>`);
+          t.insertAdjacentHTML('beforeend', `<span class="count-badge">${r.totals[k - 1]}</span>`);
           const [x, y] = center(t); ctx.burst(x, y, 'stars');
           ctx.promptTarget = items.find(o => !o.dataset.done) || null;
           if (k === items.length) setTimeout(done, 650);

@@ -5,10 +5,18 @@ let ctx = null, master = null, sfxGain = null, musicGain = null;
 let vol = 0.8, musicOn = true, ducked = false;
 const level = () => musicOn ? 0.22 * (ducked ? 0.45 : 1) : 0;
 
+function selectPlaybackSession() {
+  try {
+    const session = globalThis.navigator?.audioSession;
+    if (session && session.type !== 'playback') session.type = 'playback';
+  } catch { /* Some browsers restrict audio session changes. */ }
+}
+
 export function audioContext() {
   if (ctx) return ctx;
   const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
   if (!AC) return null;
+  selectPlaybackSession();
   ctx = new AC();
   master = ctx.createGain(); master.gain.value = vol; master.connect(ctx.destination);
   sfxGain = ctx.createGain(); sfxGain.gain.value = 0.7; sfxGain.connect(master);
@@ -21,6 +29,7 @@ export function audioContext() {
 export function outputNode() { return master; }
 
 export function unlockAudio() {
+  selectPlaybackSession();
   const c = audioContext(); if (c && c.state !== 'running') c.resume().catch(() => {});
   if (c) { const b = c.createBuffer(1, 1, 22050); const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(); }
 }

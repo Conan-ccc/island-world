@@ -143,8 +143,9 @@ async function playClips(parts, my) {
     if (my !== token) return true;
     await new Promise(res => {
       const src = ctx.createBufferSource(); const g = ctx.createGain();
-      g.gain.value = Math.max(0.0001, volume * 1.25);
-      src.buffer = buf; src.connect(g); g.connect(outputNode() || ctx.destination);
+      const master = outputNode();
+      g.gain.value = master ? 1 : volume;
+      src.buffer = buf; src.connect(g); g.connect(master || ctx.destination);
       src.onended = res; current = src; src.start(); speechStarted();
       setTimeout(res, buf.duration * 1000 + 400);
     });

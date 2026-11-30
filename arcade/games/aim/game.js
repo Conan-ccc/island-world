@@ -24,20 +24,33 @@ export function init(row, { mods, content, rng }) {
 }
 export function step(g, input, dt) {
   const events = [];
+  g.cool = Math.max(0, g.cool - dt);
+  if (input.pressed && !g.shot && g.cool <= 0 && Number.isFinite(input.x) && Number.isFinite(input.y)) {
+    const dx = clamp(input.x, 0, 1000) - 500, dy = clamp(input.y, 0, 470) - 570, length = Math.hypot(dx, dy);
+    let targetId = null, nearest = 80 * g.mods.reach;
+    for (const t of g.targets) {
+      const distance = Math.hypot(input.x - t.x, input.y - t.y);
+      if (distance <= nearest) { nearest = distance; targetId = t.id; }
+    }
+    g.shot = { targetId, x: 500, y: 570, vx: dx / length * SHOT_SPEED, vy: dy / length * SHOT_SPEED }; g.cool = g.row.cool;
+  }
   for (const t of g.targets) {
     t.x += t.vx * g.mods.speed * dt;
     if (t.x < 70) { t.x = 140 - t.x; t.vx = Math.abs(t.vx); }
     if (t.x > 930) { t.x = 1860 - t.x; t.vx = -Math.abs(t.vx); }
   }
-  g.cool = Math.max(0, g.cool - dt);
-  if (input.pressed && !g.shot && g.cool <= 0 && Number.isFinite(input.x) && Number.isFinite(input.y)) {
-    const dx = clamp(input.x, 0, 1000) - 500, dy = clamp(input.y, 0, 470) - 570, length = Math.hypot(dx, dy);
-    g.shot = { x: 500, y: 570, vx: dx / length * SHOT_SPEED, vy: dy / length * SHOT_SPEED }; g.cool = g.row.cool;
-  }
   const s = g.shot;
   if (s) {
-    s.x += s.vx * dt; s.y += s.vy * dt;
-    const hit = g.targets.find(t => Math.hypot(t.x - s.x, t.y - s.y) <= 54 * g.mods.reach);
+    const target = g.targets.find(t => t.id === s.targetId);
+    if (target) {
+      const dx = target.x - s.x, dy = target.y - s.y, distance = Math.hypot(dx, dy);
+      const fraction = distance ? Math.min(1, SHOT_SPEED * dt / distance) : 0;
+      s.x += dx * fraction; s.y += dy * fraction;
+    } else {
+      s.x += s.vx * dt; s.y += s.vy * dt;
+    }
+    const touches = t => Math.hypot(t.x - s.x, t.y - s.y) <= 54 * g.mods.reach;
+    const hit = target ? (touches(target) && target) : g.targets.find(touches);
     if (hit) {
       g.targets.splice(g.targets.indexOf(hit), 1); g.shot = null;
       if (hit.good) g.score++;
@@ -56,21 +69,10 @@ export function policy(seen, skill, rng) {
   const idle = { down: false, pressed: false, x: 500, y: 300 };
   if (seen.shot || seen.cool > 0) return idle;
   const good = seen.targets.filter(t => t.good).sort((a, b) => b.y - a.y);
-  for (const t of good) {
-    // Predict only from the delayed snapshot, including flight time and wall bounces.
-    let x = t.x;
-    for (let i = 0; i < 3; i++) {
-      const flight = Math.hypot(x - 500, t.y - 570) / SHOT_SPEED;
-      x = reflect(t.x + t.vx * seen.mods.speed * (skill.reactMs / 1000 + flight));
-    }
-    const flight = Math.hypot(x - 500, t.y - 570) / SHOT_SPEED;
-    const blocked = seen.targets.some(other => {
-      if (other.good || other.y < t.y) return false;
-      const ratio = (570 - other.y) / (570 - t.y);
-      const ox = reflect(other.x + other.vx * seen.mods.speed * (skill.reactMs / 1000 + flight * ratio));
-      return Math.abs(ox - (500 + (x - 500) * ratio)) < 75 * seen.mods.reach;
-    });
-    if (blocked) continue;
+  if (good.length) {
+    const t = good[0];
+    // Aim where this target will be at the tap, after the observation delay.
+    const x = reflect(t.x + t.vx * seen.mods.speed * skill.reactMs / 1000);
     const error = rng() < skill.wrongRate ? (rng() - .5) * 180 : 0;
     return { down: true, pressed: true, x: x + error, y: t.y };
   }

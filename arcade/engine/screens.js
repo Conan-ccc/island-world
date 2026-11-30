@@ -46,7 +46,9 @@ export function startArcade(root = document.getElementById('arcade')) {
     root.append(header); return root;
   }
   function button(parent, label, fn, cls = '') {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.className = cls; b.onclick = fn; parent.append(b); return b;
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.className = cls;
+    b.onclick = () => { playSfx('pop'); fn(); };
+    parent.append(b); return b;
   }
   function section(parent, cls) { const el = document.createElement('div'); el.className = cls; parent.append(el); return el; }
   function entrance() { location.href = siteUrl('index.html'); }
@@ -164,12 +166,13 @@ export function startArcade(root = document.getElementById('arcade')) {
     const key = `${game.meta.id}:${n}`, clear = s.done === 'clear';
     if (clear) { recordResult(state, game.meta.id, n, s); save(); failures.delete(key); }
     else failures.set(key, (failures.get(key) || 0) + 1);
-    page(clear ? lines.clear : '다시 해볼까?', () => stages(game));
+    page(clear ? lines.clear : lines.retry, () => stages(game));
     const box = section(root, 'arc-result'); box.dataset.result = s.done;
     box.innerHTML = heroIcon(s.heroId, clear ? 'happy' : 'sad');
     if (clear) { const medals = section(box, 'medals'); medals.textContent = '🏅'.repeat(s.medals); playSfx('fanfare'); speak(lines.clear); }
+    else { playSfx('whoosh'); speak(lines.retry); }
     const actions = section(box, 'arc-result-actions');
-    button(actions, clear ? '한 번 더' : '다시 해볼까?', () => begin(game, n), 'arc-retry' + (clear ? '' : ' arc-primary'));
+    button(actions, clear ? '한 번 더' : lines.retry, () => begin(game, n), 'arc-retry' + (clear ? '' : ' arc-primary'));
     if (clear && n < 30) button(actions, '다음', () => begin(game, n + 1), 'arc-next-stage arc-primary');
     if (!clear && failures.get(key) >= 2) {
       const card = helpCard(state, game);

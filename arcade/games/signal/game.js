@@ -4,23 +4,29 @@ export const meta = { id: 'signal', name: '반짝 신호', control: 'tap', body:
   feel: ['window'], accepts: { speed: 3, reach: 2, fewer: 2 } };
 export const difficulty = row => 1 / row.window + row.fake + row.need;
 function random(g) { g.random = (Math.imul(g.random, 1664525) + 1013904223) >>> 0; return g.random / 4294967296; }
+const LATE_TAP_GRACE = .3;
 function red(g) { g.phase = 'red'; g.left = 1.2 + random(g) * 1.1; g.turn++; }
 export function init(row, { mods, rng }) {
-  const g = { row, mods, phase: 'red', left: 0, pulse: 0, turn: -1, score: 0, need: row.need,
+  const g = { row, mods, phase: 'red', left: 0, pulse: 0, grace: 0, waitCue: 0, turn: -1, score: 0, need: row.need,
     random: Math.floor(rng() * 4294967296) };
   red(g); return g;
 }
 export function step(g, input, dt) {
   const events = [];
   g.left -= dt;
+  g.grace = Math.max(-1, g.grace - dt);
+  g.waitCue = Math.max(0, g.waitCue - dt);
   g.pulse = Math.max(0, g.pulse - dt);
   // Judge against the signal that was visible when the finger went down.
   // An expired green cannot be rescued by a tap in the same simulation tick.
-  if (input.pressed || (g.phase === 'green' && g.left <= 0)) {
+  if ((input.pressed && (g.phase === 'green' || g.grace < 0)) || (g.phase === 'green' && g.left <= 0)) {
     if (g.phase === 'green' && g.left > 0) {
       g.score++; events.push({ type: 'good', x: 500, y: 390 });
       if (g.score >= g.need) events.push({ type: 'goal' });
-    } else if (!(g.phase === 'green' && g.row.missFree)) events.push({ type: 'bad', x: 500, y: g.phase === 'red' ? 170 : 390 });
+    } else if (g.phase !== 'green' && g.row.missFree) {
+      g.waitCue = .5; events.push({ type: 'sound', name: 'boing' });
+    } else if (!g.row.missFree) events.push({ type: 'bad', x: 500, y: g.phase === 'red' ? 170 : 390 });
+    if (g.phase === 'green') g.grace = LATE_TAP_GRACE + Math.min(0, g.left);
     red(g); return events;
   }
   if (g.left > 0) return events;

@@ -32,7 +32,10 @@ export function startPlay(root, game, stageNo, options) {
     for (const e of events) {
       if (e.type === 'good') { pops.push({ x: e.x ?? 500, y: e.y ?? 350, age: 0 }); playSfx('pop'); }
       if (e.type === 'bad' || e.type === 'timeout') hurt = .6;
-      if (e.type === 'ability') { ability = 1; playSfx('sparkle'); }
+      if (e.type === 'ability') {
+        ability = 1;
+        playSfx(e.ability === 'shield' ? 'snap' : e.ability === 'revive' ? 'success' : 'sparkle');
+      }
     }
     for (const pop of pops) pop.age += dt;
     while (pops[0]?.age > 1) pops.shift();
@@ -64,17 +67,28 @@ export function startPlay(root, game, stageNo, options) {
   portrait.addEventListener('change', syncPause); document.addEventListener('visibilitychange', syncPause);
   root.querySelector('.arc-pause').onclick = e => { manualPause = !manualPause; e.currentTarget.textContent = manualPause ? '계속 놀기' : '잠깐 쉬기'; syncPause(); };
   root.querySelector('.arc-exit').onclick = options.onExit;
+  function sayQuestion() { if (s.g.question?.say) speak(questionSpeech(s.g.question)); }
+  if (s.g.question?.say) {
+    const replay = root.querySelector('.arc-ask');
+    replay.setAttribute('role', 'button'); replay.setAttribute('aria-label', '문제 다시 듣기');
+    replay.tabIndex = 0; replay.style.cursor = 'pointer';
+    replay.onclick = () => { if (!paused()) sayQuestion(); };
+    replay.onkeydown = e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault(); if (!e.repeat) replay.click();
+    };
+  }
   if (guiding) {
     const guide = document.createElement('div'); guide.className = 'arc-guide';
     const hand = document.createElement('span'); hand.textContent = '☝';
     const how = document.createElement('p'); how.textContent = game.meta.how;
     const button = document.createElement('button'); button.className = 'arc-guide-start arc-primary arc-pulse'; button.textContent = '해볼게!';
-    button.onclick = () => { guiding = false; guide.remove(); options.onGuide(); syncPause(); };
+    button.onclick = () => { guiding = false; guide.remove(); options.onGuide(); syncPause(); sayQuestion(); };
     guide.append(hand, how, button); root.querySelector('.arc-board').append(guide);
     speak(game.meta.how);
   }
   syncPause(); draw();
-  if (!guiding && s.g.question?.say) speak(questionSpeech(s.g.question));
+  if (!guiding) sayQuestion();
   return {
     session: s,
     advance(inputValue, dt = 1 / 60) { update(dt, inputValue); if (!stopped) draw(); },
@@ -90,6 +104,10 @@ export function drawCheer(ctx, meta, heroId, ability, time) {
 
 export function momentSounds(id, before, after, events) {
   const names = events.filter(e => e.type === 'sound' && SFX_NAMES.includes(e.name)).map(e => e.name);
+  if (!events.some(e => e.type === 'sound' || (e.type === 'ability' && e.ability === 'shield'))) {
+    if (events.some(e => e.type === 'bad')) names.push('boing');
+    if (events.some(e => e.type === 'timeout')) names.push('whoosh');
+  }
   if (id === 'echo' && after.lit >= 0 && (after.lit !== before.lit || after.litTime > before.litTime)) {
     if (after.phase === 'show') names.push('tap');
     else if (after.index > before.index && !events.some(e => e.type === 'good')) names.push('pop');

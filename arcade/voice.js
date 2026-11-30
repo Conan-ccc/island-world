@@ -14,6 +14,7 @@ export const arcadeVoice = {
 };
 
 export const lines = {
+  retry: '다시 해볼까?',
   nextFriend: '별을 더 모으면 새 친구가 와!', allFriends: '친구들이 모두 왔어!', welcome: '새 친구가 왔어!',
   locked: '별을 더 모으면 열려!', choose: '하고 싶은 놀이를 눌러봐!', previous: '앞 판을 먼저 해 보자!', clear: '해냈어!',
 };

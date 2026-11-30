@@ -82,11 +82,12 @@ export function buildMechs(n, island, settings = {}, rng = Math.random, islands 
   const things = k => { const u = U(k); return u.kind === 'fact' ? { mode: u.op === '+' ? 'add' : 'sub', a: u.a, b: u.b, pic: isl.pic } : { mode: 'count', n: u.value, pic: isl.pic }; };
   const howMany = k => (U(k).op === '-' ? LINES.howManyLeft : LINES.howMany);
   // what is said for each tap while counting: one by one ("하나, 둘"); a box of ten is one tap ("열" / "십, 이십")
-  const countWords = k => {
+  const countSteps = k => {
     const u = U(k);
-    if (isl.tens) return Array.from({ length: u.value / 10 }, (_, i) => nameOf((i + 1) * 10));
-    if (u.kind === 'num' && u.value > 10) return Array.from({ length: u.value - 9 }, (_, i) => COUNT_WORDS[i + 10]);
-    return Array.from({ length: u.value }, (_, i) => COUNT_WORDS[i + 1]);
+    const boxes = u.kind === 'num' && (isl.tens || u.value > 10) ? Math.floor(u.value / 10) : 0;
+    const totals = [...Array.from({ length: boxes }, (_, i) => (i + 1) * 10),
+      ...Array.from({ length: u.value - boxes * 10 }, (_, i) => boxes * 10 + i + 1)];
+    return { totals, words: totals.map(n => isl.tens ? nameOf(n) : COUNT_WORDS[n]) };
   };
 
   return {
@@ -98,7 +99,7 @@ export function buildMechs(n, island, settings = {}, rng = Math.random, islands 
     // rub out the hidden things, count them, pick the numeral
     scratch: () => ({ rounds: pickFor(island, keys, 3, rng, T.scratch).map(k => ({ unit: k, target: A(k), things: things(k), tens: !!isl.tens, options: options(k, 2), reveal: reveal(k), line: line(k), prompt: [howMany(k)] })) }),
     // tap the things one by one (each tap says the count), then pick the numeral
-    count: () => ({ rounds: pickFor(island, keys, 2, rng, T.count).map(k => ({ unit: k, target: A(k), things: things(k), tens: !!isl.tens, words: countWords(k), options: options(k, 2), reveal: reveal(k), line: line(k),
+    count: () => ({ rounds: pickFor(island, keys, 2, rng, T.count).map(k => ({ unit: k, target: A(k), things: things(k), tens: !!isl.tens, ...countSteps(k), options: options(k, 2), reveal: reveal(k), line: line(k),
       prompt: [U(k).value === 0 ? LINES.nothing : LINES.countAll], ask: [howMany(k)] })) }),
     // a friend wants a number of things: give the card that has that many (sums: the bubble shows the sum, the cards are numerals)
     gift: () => ({ rounds: pickFor(island, keys, 3, rng, T.gift).map(k => {

@@ -22,6 +22,7 @@ export function draw(ctx, g) {
     }
   }
   ctx.fillStyle = '#4e3c5b'; ctx.textAlign = 'center'; ctx.font = 'bold 32px sans-serif';
-  if (g.phase === 'green') ctx.fillText('지금!', 500, 310);
+  if (g.waitCue > 0) ctx.fillText('기다려', 500, 310);
+  else if (g.phase === 'green') ctx.fillText('지금!', 500, 310);
   ctx.fillText(g.phase === 'green' ? '지금이야! 어디든 톡!' : g.phase === 'blue' ? '파랑도 기다려!' : '빨강은 기다려!', 500, 650);
 }

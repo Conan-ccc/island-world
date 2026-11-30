@@ -124,9 +124,10 @@ export async function startIsland(subject, n) {
   preloadSfx();
   preloadSpeech([...Object.values(LINES), ...(subject.preloadLines || []), ...units.map(lineOf)]);
 
-  const ensureUnlocked = () => {
+  const ensureUnlocked = (greet = true) => {
     if (unlocked) return false;
     unlocked = true; unlockSpeech(); unlockAudio(); playMusic(theme.music);
+    if (!greet) return false;
     const welcome = island.cleared ? LINES.allDone : LINES.welcome;
     speak([...(subject.greet ? [subject.greet] : []), welcome, ...(!questState(H.quests[n]).done ? [GOAL_LINES['quest.ask']] : [])]);
     return true;
@@ -180,20 +181,23 @@ export async function startIsland(subject, n) {
     attachPetting(walker, {
       onTap: () => { ensureUnlocked(); walker.classList.remove('boing'); void walker.offsetWidth; walker.classList.add('boing'); playSfx('giggle'); },
       onRub: p => { burst(p.x, p.y, 'hearts'); playSfx('sparkle'); },
-      onHold: () => { walker.classList.add('hug'); playSfx('giggle'); speak(LINES.love); setTimeout(() => walker.classList.remove('hug'), 900); },
+      onHold: () => { ensureUnlocked(false); walker.classList.add('hug'); playSfx('giggle'); speak(LINES.love); setTimeout(() => walker.classList.remove('hug'), 900); },
     });
     app.querySelectorAll('.unit').forEach(b => onTap(b, e => { e.stopPropagation(); ensureUnlocked(); speak(lineOf(b.dataset.u)); }));
-    onTap(app.querySelector('.home-btn'), () => {
-      if (!subject.byeLine) { location.href = 'sea.html'; return; }
-      speak(subject.byeLine); setTimeout(() => { location.href = 'sea.html'; }, 700);
-    });
+    onTap(app.querySelector('.home-btn'), async () => {
+      if (subject.byeLine) {
+        ensureUnlocked(false);
+        await Promise.all([wait(700), Promise.race([speak(subject.byeLine).catch(() => false), wait(3000)])]);
+      }
+      location.href = 'sea.html';
+    }, { once: true });
     const go = async (e, id = null) => {
       if (opened || document.querySelector('.overlay')) return;
-      ensureUnlocked();
       const r = map.getBoundingClientRect();
       const x = (e.clientX - r.left) / r.width * 100, y = (e.clientY - r.top) / r.height * 100;
       const index = id === null ? nearestZone(zones, x, y, r.width / r.height) : theme.places.findIndex(p => p.id === id);
       const selected = index < 0 ? null : theme.places[index].id;
+      ensureUnlocked(selected === null);
       if (selected && destination === selected) return;
       destination = selected;
       const token = ++travel;

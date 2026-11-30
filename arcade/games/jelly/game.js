@@ -94,11 +94,12 @@ export function step(g, input, dt) {
     else finish(g,events);
     return events;
   }
-  if ((input.pressed || input.down) && g.selected < 0) { g.selected = cell(g,input.x,input.y); g.shuffled = false; }
+  if ((input.pressed || input.down) && g.selected < 0) { g.pressX = input.x; g.pressY = input.y; g.selected = cell(g,input.x,input.y); g.shuffled = false; }
   if (g.selected < 0) return events;
   g.dragX = input.x; g.dragY = input.y;
   if (!input.down) {
     const a = g.selected; let b = cell(g,input.x,input.y); g.selected = -1;
+    if (Math.hypot(input.x - g.pressX, input.y - g.pressY) < .3 * layout(g).size) return events;
     if (b >= 0 && !adjacent(g,a,b)) {
       const from = center(g,a), dx = input.x-from.x, dy = input.y-from.y;
       if (Math.abs(dx) > Math.abs(dy)) b = a + Math.sign(dx);

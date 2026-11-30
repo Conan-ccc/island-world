@@ -3,6 +3,8 @@ export const meta = { id: 'trace', name: '구불구불 길', control: 'drag', bo
   how: '친구를 잡고 노란 길을 따라 끝까지 끌어!', goal: '친구와 길 끝까지 가자!',
   accepts: { reach: 3, time: 2 } };
 export const START = 90, END = 910, MOVE_SPEED = 180, GRAB = 90;
+const MAX_LEAD = 220;
+const CONTINUOUS_LEAD = 700; // A continuous 400px/s drag can outpace the friend on bends.
 export const difficulty = row => row.amp + row.segs * 30 + row.need * 10 - row.width;
 const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 function random(g) { g.random = (Math.imul(g.random, 1664525) + 1013904223) >>> 0; return g.random / 4294967296; }
@@ -40,17 +42,21 @@ export function step(g, input, dt) {
   if (!input.down) g.hold = false;
   const valid = Number.isFinite(input.x) && Number.isFinite(input.y);
   if (input.down && input.pressed && !g.hold && valid && Math.hypot(input.x - g.x, input.y - g.y) <= GRAB) {
-    g.hold = true; events.push({ type: 'sound', name: 'tap' });
+    g.hold = true; g.fingerX = g.x; events.push({ type: 'sound', name: 'tap' });
   }
   if (g.hold && valid) {
-    const tx = clamp(input.x, 0, 1000), ty = clamp(input.y, 0, 700);
-    const dx = tx - g.x, dy = ty - g.y, length = Math.hypot(dx, dy);
-    const fraction = length ? Math.min(1, MOVE_SPEED * dt / length) : 0;
-    const x = g.x + dx * fraction, y = g.y + dy * fraction;
-    // The cursor travels at a bounded speed, so a far pointer cannot skip bends.
-    if (!onPath(g, x, y)) {
-      events.push({ type: 'bad', x, y }); reset(g);
-    } else {
+    if (!onPath(g, input.x, input.y)) {
+      events.push({ type: 'bad', x: input.x, y: input.y }); reset(g);
+    } else if (input.x - g.x <= CONTINUOUS_LEAD && input.x - g.fingerX <= MAX_LEAD) {
+      g.fingerX = input.x;
+      // Follow the centreline, bounding the actual two-dimensional step on bends.
+      const budget = MOVE_SPEED * dt;
+      let ahead = Math.min(Math.max(0, input.x - g.x), END - g.x, budget);
+      let x = g.x + ahead, y = pathY(g, x);
+      while (Math.hypot(ahead, y - g.y) > budget + 1e-9) {
+        ahead *= .95 * budget / Math.hypot(ahead, y - g.y);
+        x = g.x + ahead; y = pathY(g, x);
+      }
       g.x = x; g.y = y;
       const quarter = (END - START) / 4;
       g.cp = Math.max(g.cp, START + Math.floor(clamp((x - START) / quarter, 0, 3)) * quarter);
@@ -70,9 +76,14 @@ export function step(g, input, dt) {
   }
   return events;
 }
-export function policy(seen, skill) {
+const observedRoutes = new WeakMap();
+export function policy(seen, skill, rng) {
+  // Jitter may deliver an old route after the bot has grabbed the new friend.
+  const latest = observedRoutes.get(rng);
+  if (latest && seen.round < latest.round) seen = latest;
+  else if (rng) observedRoutes.set(rng, seen);
   if (!seen.hold) return { down: true, pressed: true, x: seen.x, y: seen.y };
-  // A delayed hand aims farther ahead; chords cut tight bends, as a real drag can.
+  // A delayed hand aims farther ahead on the observed centreline.
   const x = Math.min(END, seen.x + MOVE_SPEED * skill.reactMs / 1000 + 8);
   return { down: true, pressed: false, x, y: pathY(seen, x) };
 }
