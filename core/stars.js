@@ -1,4 +1,5 @@
 // Stars (pure): never saved, always counted from the island records. Only the islands give stars.
+import { masteryCountOf } from './level.js';
 import { isMastered } from './mastery.js';
 import { SUBJECTS } from './save.js';
 
@@ -15,7 +16,7 @@ export function countStars(state) {
   const subjects = isObj(state) && isObj(state.subjects) ? state.subjects : {};
   for (const s of SUBJECTS) {
     const islands = isObj(subjects[s]) && isObj(subjects[s].islands) ? subjects[s].islands : {};
-    for (const isl of Object.values(islands)) {
+    for (const [n, isl] of Object.entries(islands)) {
       if (!isObj(isl)) continue;
       if (isl.cleared === true) stars += STAR.cleared;
       const mastery = isObj(isl.mastery) ? isl.mastery : {};
@@ -25,7 +26,7 @@ export function countStars(state) {
         stars += count * STAR.correct;
         // isMastered on a clean copy so a broken entry cannot make it throw
         const clean = { mastery: { [item]: { count, types: Array.isArray(m.types) ? m.types : [] } } };
-        if (isMastered(clean, item)) stars += STAR.mastered;
+        if (isMastered(clean, item, masteryCountOf(s, Number(n)))) stars += STAR.mastered;
       }
     }
   }

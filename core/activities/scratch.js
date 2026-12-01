@@ -2,7 +2,7 @@ import { onTap } from '../tap.js';
 // 쓱쓱 문지르기: rub the sparkly fog off a card to see what is hidden (a picture, a number of things), then tap the answer.
 // The subject's look (ctx.subject.look.scratch) gives: picture(r) (the card's inside), button(t, options) -> { style, html }
 // (an answer button), and optionally afterRub(r) (what is said once the card is rubbed clean).
-import { scene, el, glow, unglow, wiggle, cheer, buddy, wait, ask, praise, progress, center } from './common.js';
+import { beginQuestion, scene, el, glow, unglow, wiggle, cheer, buddy, wait, ask, praise, progress, center } from './common.js';
 
 const GRID = 8;        // the card is watched as GRID x GRID cells
 const CLEAR_AT = 0.55; // this share of the cells rubbed = the picture is out
@@ -76,9 +76,20 @@ export async function run(ctx, { rounds }) {
     if (L.afterRub) await ctx.speak(L.afterRub(r));
     // which one is it?
     const tray = el('div', 'position:absolute;left:50%;bottom:4%;translate:-50% 0;display:flex;gap:min(3vw,28px);z-index:4', '', 'scratch-tray');
+    if (r.options.length === 4) {
+      // Leave the lower-left corner free for the friend and its replay target.
+      Object.assign(tray.style, { left: '19%', right: '2%', translate: 'none', display: 'grid',
+        gridTemplateColumns: 'repeat(4, minmax(60px, 1fr))', gap: '1.5vw' });
+    }
     const btns = r.options.map(t => {
       const bt = L.button(t, r.options);
       const b = el('button', bt.style, bt.html, 'choice');
+      if (r.options.length === 4) {
+        b.style.width = '100%';
+        b.style.boxSizing = 'border-box';
+        b.style.minWidth = '60px';
+        b.style.padding = '0 4px';
+      }
       b.dataset.text = t;
       tray.appendChild(b);
       return b;
@@ -86,6 +97,7 @@ export async function run(ctx, { rounds }) {
     ctx.stage.appendChild(tray);
     requestAnimationFrame(() => btns.forEach(b => { b.style.transform = 'scale(1)'; b.style.opacity = '1'; }));
     const target = btns.find(b => b.dataset.text === r.target);
+    beginQuestion(ctx);
     ask(ctx, r.prompt, target);
     let wrong = 0, solved = false;
     await new Promise(done => {
@@ -101,7 +113,7 @@ export async function run(ctx, { rounds }) {
     const [x, y] = center(target); ctx.burst(x, y, 'stars'); ctx.sfx('success');
     btns.forEach(b => { if (b !== target) b.style.opacity = '.25'; });
     const unit = r.unit ?? r.target;
-    ctx.onSuccess(unit, 'scratch'); results.push({ item: unit, type: 'scratch' }); tick();
+    ctx.onSuccess(unit, 'scratch', { first: wrong === 0 && !ctx.hinted }); results.push({ item: unit, type: 'scratch' }); tick();
     ctx.subject.board(ctx, r.reveal);
     card.style.top = '52%'; card.style.width = 'min(34vh,30vw)';
     await ctx.speak(r.line);

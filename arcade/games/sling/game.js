@@ -26,7 +26,7 @@ export function previewTime(g) { return g.mods.hint ? 3 : g.row.preview; }
 export function init(row, { mods, rng }) {
   const g = { row, mods, random: Math.floor(rng() * 4294967296), score: 0, need: row.need,
     elapsed: 0, attempt: 0, dragging: false, pull: { ...ORIGIN }, flight: null, rest: 0,
-    landing: { ...ORIGIN }, wind: row.moving ? row.wind : 0, balloons: [], stars: [] };
+    lastHit: false, landing: { ...ORIGIN }, wind: row.moving ? row.wind : 0, balloons: [], stars: [] };
   target(g); return g;
 }
 export function step(g, input, dt) {
@@ -63,7 +63,9 @@ export function step(g, input, dt) {
       g.landing = { x: Math.max(55, Math.min(945, f.x)), y: 555 };
       if (!f.hits && g.row.miss) events.push({ type: 'bad', ...g.landing });
       g.flight = null; g.rest = .55; g.attempt++;
-      target(g); return events;
+      g.lastHit = f.hits > 0;
+      if (g.lastHit) target(g);
+      return events;
     }
   }
   return events;

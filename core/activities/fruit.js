@@ -1,9 +1,10 @@
 // 열매 따기: hear (and see on the board) what to pick, drag the matching fruit into the basket
 import { makeDraggable, lockAll } from '../drag.js';
-import { scene, shuffle, at, el, glow, unglow, cheer, buddy, wait, ask, picUrl, praise, progress, asset } from './common.js';
+import { beginQuestion, scene, shuffle, at, el, glow, unglow, cheer, buddy, wait, ask, picUrl, praise, progress, asset } from './common.js';
 
 const SPOTS = [[24, 40], [38, 30], [52, 38], [33, 52], [47, 55], [60, 47]];
 // big (picture or long word) fruit: spots that do not overlap
+const FIVE_SPOTS = [[15, 33], [40, 33], [65, 33], [28, 69], [53, 69]];
 const WORD_SPOTS = [[18, 36], [34, 56], [50, 34], [65, 53]];
 
 // what a subject's look may change (ctx.subject.look.fruit): which spots, the fruit size, a font for plain-text tokens
@@ -26,7 +27,7 @@ export async function run(ctx, { rounds }) {
     const unit = r.unit ?? r.target;
     ctx.subject.board(ctx, r.show);
     ctx.boardLine = r.line;
-    const spots = shuffle(L.wordSpots(r.options, T) ? WORD_SPOTS : SPOTS, ctx.rng);
+    const spots = shuffle(r.options.length === 5 ? FIVE_SPOTS : (L.wordSpots(r.options, T) ? WORD_SPOTS : SPOTS), ctx.rng);
     const fruits = r.options.map((t, i) => {
       const letter = T.isSpecial(t);
       const size = L.size(t, letter);
@@ -39,6 +40,7 @@ export async function run(ctx, { rounds }) {
       f.addEventListener('pointerdown', () => ctx.speak(T.say(t)));
       return f;
     });
+    beginQuestion(ctx, r);
     ask(ctx, r.prompt, fruits.find(x => x.dataset.text === r.target));
     let wrong = 0;
     await new Promise(done => {
@@ -50,7 +52,7 @@ export async function run(ctx, { rounds }) {
             lockAll(fruits);
             f.style.transition = 'left .4s, top .4s, transform .4s'; f.style.left = '82%'; f.style.top = '72%'; f.style.transform = 'scale(.5)';
             cheer(ctx, basket);
-            ctx.onSuccess(unit, 'fruit'); results.push({ item: unit, type: 'fruit' }); tick();
+            ctx.onSuccess(unit, 'fruit', { first: wrong === 0 && !ctx.hinted }); results.push({ item: unit, type: 'fruit' }); tick();
             setTimeout(done, 500);
             return true;
           }

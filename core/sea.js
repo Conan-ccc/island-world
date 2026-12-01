@@ -1,3 +1,4 @@
+import { masteryCountOf } from './level.js';
 import { ROOM_ICON, PLAY_ICON, CLOSE_ICON } from './room-icons.js';
 import { openMyRoom, snackBadge } from './room.js';
 import { applyWorld, mapAtmosphere } from './world.js';
@@ -64,7 +65,7 @@ export function startSea(subject) {
   function islandDone(n) {
     const isl = H().islands[String(n)];
     const units = subject.content.islandUnits(n, { profile: state.profile });
-    const done = isl ? units.filter(u => isMastered(isl, u)).length : 0;
+    const done = isl ? units.filter(u => isMastered(isl, u, masteryCountOf(subject.id, n))).length : 0;
     return { done, total: units.length, cleared: !!isl?.cleared };
   }
 

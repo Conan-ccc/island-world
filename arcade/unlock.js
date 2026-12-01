@@ -1,10 +1,10 @@
 import { countStars } from '../core/stars.js';
 import { HEROES, fit } from './heroes.js';
 
-export const GAME_STARS = Object.freeze({ run: 0, float: 0, stack: 0, pour: 30, paddle: 40, light: 75, aim: 90, pinball: 140, echo: 160, cross: 225,
-  fish: 250, herd: 330, beat: 360, train: 450, toss: 480, balance: 590, trace: 620, tilt: 760, cups: 800, pipe: 950,
-  lane: 1000, draw: 1150, swing: 1200, jelly: 1320, slice: 1450, bowl: 1580, chase: 1700, garden: 1850, signal: 2000, whirl: 2150,
-  rocket: 2300, row: 2450, curl: 2600, seesaw: 2800, wheel: 3000, sling: 3200, tree: 3400, switch: 3700, march: 4000, slide: 4300 });
+export const GAME_STARS = Object.freeze({ run: 0, float: 0, stack: 0, pour: 30, paddle: 90, light: 140, aim: 200, pinball: 250, echo: 310, cross: 370,
+  fish: 420, herd: 480, beat: 530, train: 590, toss: 640, balance: 700, trace: 760, tilt: 810, cups: 870, pipe: 920,
+  lane: 980, draw: 1040, swing: 1090, jelly: 1150, slice: 1200, bowl: 1260, chase: 1310, garden: 1370, signal: 1430, whirl: 1480,
+  rocket: 1540, row: 1590, curl: 1650, seesaw: 1710, wheel: 1760, sling: 1820, tree: 1870, switch: 1930, march: 1980, slide: 2040 });
 export const threshold = base => base;
 
 // Call after loadState/migrate. These functions mutate only the arcade slice and never save.

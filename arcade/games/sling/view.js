@@ -1,6 +1,6 @@
 import { ART, drawBackground, drawAsset, drawHero } from '../../art.js';
 import { ORIGIN, trajectory, previewTime, HERO_RADIUS } from './game.js';
-export function draw(ctx, g, { heroId, time }) {
+export function draw(ctx, g, { heroId, time, pose = 'idle' }) {
   const art = ART.games.sling;
   ctx.fillStyle = '#d9f2ff'; ctx.fillRect(0, 0, 1000, 700);
   drawBackground(ctx, art?.background, 0, 0, 1000, 700);
@@ -36,7 +36,7 @@ export function draw(ctx, g, { heroId, time }) {
     }
   }
   const p = g.flight ?? (g.rest ? g.landing : g.pull);
-  drawHero(ctx, heroId, g.flight ? 'jump' : g.rest ? 'happy' : 'idle', p.x, p.y, HERO_RADIUS * 2, time);
+  drawHero(ctx, heroId, g.flight ? 'jump' : g.rest ? (g.lastHit ? 'happy' : 'sad') : pose, p.x, p.y, HERO_RADIUS * 2, time);
   for (const s of g.stars) {
     ctx.save(); ctx.globalAlpha = Math.min(1, s.life * 2); ctx.fillStyle = '#ffcf4b'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
     ctx.font = 'bold 48px sans-serif'; ctx.textAlign = 'center'; ctx.strokeText('★', s.x, s.y - (1 - s.life) * 60); ctx.fillText('★', s.x, s.y - (1 - s.life) * 60); ctx.restore();
@@ -46,5 +46,5 @@ export function draw(ctx, g, { heroId, time }) {
   }
   ctx.fillStyle = '#fff9ee'; ctx.beginPath(); ctx.roundRect(220, 625, 560, 60, 22); ctx.fill();
   ctx.fillStyle = '#425f79'; ctx.textAlign = 'center'; ctx.font = 'bold 25px sans-serif';
-  ctx.fillText(g.flight ? '풍선까지 슝!' : g.rest ? '구름에 폭신!' : '친구를 뒤로 당겼다 놓아 봐!', 500, 665);
+  ctx.fillText(g.flight ? '풍선까지 슝!' : g.rest ? (g.lastHit ? '구름에 폭신!' : '아깝다! 다시 당겨 봐!') : '친구를 뒤로 당겼다 놓아 봐!', 500, 665);
 }

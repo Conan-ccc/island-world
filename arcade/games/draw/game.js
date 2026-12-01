@@ -16,7 +16,7 @@ function target(g) {
   g.wind = g.row.wind ? (g.basket < 500 ? -1 : 1) * g.row.wind : 0;
 }
 export function init(row, { mods, rng }) {
-  const g = { row, mods, path: [], ink: row.ink, drawing: false, ball: null, launched: false,
+  const g = { row, mods, path: [], lineBasket: null, ink: row.ink, drawing: false, ball: null, launched: false,
     elapsed: 0, score: 0, need: row.need, basket: 650, wind: 0,
     clouds: row.cloud ? [{ x: 175, y: 355, w: 150, h: 32 }, { x: 825, y: 355, w: 150, h: 32 }] : [],
     random: Math.floor(rng() * 4294967296) };
@@ -27,7 +27,7 @@ export function step(g, input, dt) {
   if (down) {
     const p = { x: clamp(input.x, 30, 970), y: clamp(input.y, 190, 570) };
     if (!g.drawing || input.pressed) {
-      g.path = [p]; g.ink = g.row.ink;
+      g.lineBasket = g.basket; g.path = [p]; g.ink = g.row.ink;
       if (g.ball) { g.ball.rail = -1; g.ball.skipFrom = g.ball.skipTo = -2; }
     } else {
       const last = g.path.at(-1);
@@ -42,8 +42,7 @@ export function step(g, input, dt) {
   }
   g.drawing = down;
   g.elapsed += dt; g.age += dt;
-  // The first five boards wait for an actual stroke before releasing the first candy.
-  if (!g.ball && (g.row.move || g.path.length > 1) && g.elapsed >= g.row.every) {
+  if (!g.ball && g.path.length > 1 && g.lineBasket === g.basket && g.elapsed >= g.row.every) {
     g.ball = { x: 500, y: 145, vx: 0, vy: 0, rail: -1, dir: 1 }; g.elapsed = 0; g.launched = true;
   }
   const b = g.ball;

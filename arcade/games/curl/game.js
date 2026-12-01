@@ -15,7 +15,10 @@ export function init(row, { mods, rng }) {
 export function step(g, input, dt) {
   if (g.hold > 0) {
     g.hold = Math.max(0, g.hold - dt);
-    if (!g.hold) { g.x = START; g.pull = 0; g.tx = 520 + random(g) * 300; }
+    if (!g.hold) {
+      g.x = START; g.pull = 0;
+      if (g.hit) g.tx = 520 + random(g) * 300;
+    }
     return [];
   }
   if (g.v > 0) {

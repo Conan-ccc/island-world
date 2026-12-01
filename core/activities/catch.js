@@ -1,5 +1,5 @@
 // 받기: things fall from the sky; slide the basket under the ones that match what you heard
-import { scene, el, buddy, wait, ask, praise, progress, asset, picUrl, center, wiggle, glow } from './common.js';
+import { beginQuestion, scene, el, buddy, wait, ask, praise, progress, asset, picUrl, center, wiggle, glow } from './common.js';
 
 const LANES = [12, 30, 48, 66, 84];
 const COLORS = ['#FFB8D9', '#B8E0FF', '#FFE7A8', '#CFF2C4'];
@@ -49,8 +49,9 @@ export async function run(ctx, { rounds }) {
     const unit = r.unit ?? r.target;
     ctx.subject.board(ctx, r.show);
     ctx.boardLine = r.line;
+    beginQuestion(ctx, r);
     ask(ctx, r.prompt, null);
-    let got = 0, misses = 0, sinceTarget = 0, lastLane = -1, alive = true;
+    let got = 0, misses = 0, totalWrong = 0, sinceTarget = 0, lastLane = -1, alive = true;
     const items = [];
     const spawn = () => {
       if (!alive) return;
@@ -68,7 +69,7 @@ export async function run(ctx, { rounds }) {
       node.dataset.text = text;
       field.appendChild(node);
       const h = field.getBoundingClientRect().height || window.innerHeight;
-      const it = { node, text, size, y: -size - 20, vy: (h + size) / (5200 + ctx.rng() * 1600), isTarget, done: false };
+      const it = { node, text, size, y: -size - 20, vy: (h + size) / (5200 + ctx.rng() * 1600) * (r.speed ?? 1), isTarget, done: false };
       if (isTarget && misses >= 2) glow(node);
       node.style.transform = `translateY(${it.y}px)`;
       items.push(it);
@@ -93,12 +94,13 @@ export async function run(ctx, { rounds }) {
             const [x, y] = center(it.node); ctx.burst(x, y, 'stars'); ctx.sfx('sparkle');
             it.node.style.transition = 'transform .3s, opacity .3s'; it.node.style.transform = `translateY(${it.y + 40}px) scale(.4)`; it.node.style.opacity = '0';
             setTimeout(() => it.node.remove(), 320);
-            if (got < r.need) { ctx.onSuccess(unit, 'catch'); results.push({ item: unit, type: 'catch' }); tick(); }
+            if (got + 1 === r.need) ctx.onSuccess(unit, 'catch', { first: totalWrong === 0 && !ctx.hinted });
+            if (got < r.need) { results.push({ item: unit, type: 'catch' }); tick(); }
             got += 1; misses = 0;
           } else {
             // not this one: it bounces off the basket and flies away
             ctx.sfx('boing'); wiggle(basket); ctx.speak(T.say(it.text));
-            misses += 1;
+            misses += 1; totalWrong += 1;
             const dir = cx < fr.left + fr.width / 2 ? 1 : -1;
             it.node.style.transition = 'transform .7s ease-out, opacity .7s'; it.node.style.transform = `translate(${dir * 180}px, ${it.y - 220}px) rotate(${dir * 120}deg)`; it.node.style.opacity = '0';
             setTimeout(() => it.node.remove(), 720);

@@ -5,7 +5,7 @@
 // else r.word) and creditEach (every placed block counts on its own).
 // The subject's look (ctx.subject.look.bridge) gives block(t, size), say(t), size(n), workshop(mode), walk(mode), mergedFont(size, n), mergedClass.
 import { makeDraggable, lockAll, settle } from '../drag.js';
-import { scene, shuffle, el, glow, unglow, buddy, wait, ask, praise, center, progress } from './common.js';
+import { beginQuestion, scene, shuffle, el, glow, unglow, buddy, wait, ask, praise, center, progress } from './common.js';
 
 export async function run(ctx, { mode, rounds }) {
   const L = ctx.subject.look.bridge;
@@ -35,10 +35,11 @@ export async function run(ctx, { mode, rounds }) {
       b.addEventListener('pointerdown', () => ctx.speak(L.say(t)));
       return b;
     });
-    let step = 0, wrong = 0;
+    let step = 0, wrong = 0, allFirst = true;
     const want = () => letters[open[step]];
     const markNext = () => slots.forEach((s, i) => s.classList.toggle('next', i === open[step]));
     markNext();
+    beginQuestion(ctx);
     ask(ctx, r.prompt, blocks.find(x => x.dataset.text === want()));
     await new Promise(done => {
       for (const b of blocks) makeDraggable(b, {
@@ -49,9 +50,13 @@ export async function run(ctx, { mode, rounds }) {
           if (i === open[step] && b.dataset.text === want()) {
             settle(b); b.dataset.locked = '1'; b.style.position = 'static'; tg.appendChild(b);
             ctx.sfx('snap');
-            if (r.creditEach) { ctx.onSuccess(want(), 'bridge'); results.push({ item: want(), type: 'bridge' }); }
+            const first = wrong === 0 && !ctx.hinted;
+            allFirst &&= first;
+            if (r.creditEach) { ctx.onSuccess(want(), 'bridge', { first }); results.push({ item: want(), type: 'bridge' }); }
             ctx.speak(L.say(b.dataset.text));
             step += 1; wrong = 0; unglow(ctx.stage); markNext();
+            beginQuestion(ctx);
+            ctx.promptTarget = blocks.find(x => !x.dataset.locked && x.dataset.text === want());
             if (step >= open.length) { lockAll(blocks); setTimeout(done, 500); }
             return true;
           }
@@ -70,7 +75,7 @@ export async function run(ctx, { mode, rounds }) {
     requestAnimationFrame(() => { merged.style.transform = 'scale(1)'; merged.style.opacity = '1'; });
     ctx.sfx('success');
     const [x, y] = center(row); ctx.burst(x, y, 'stars');
-    ctx.onSuccess(r.target, 'bridge'); results.push({ item: r.target, type: 'bridge' }); tick();
+    ctx.onSuccess(r.target, 'bridge', { first: allFirst }); results.push({ item: r.target, type: 'bridge' }); tick();
     await ctx.speak(r.line);
     if (L.walk(mode)) { pal.style.transition = 'left 2s ease-in-out'; pal.style.left = '78%'; await wait(1200); }
     await praise(ctx);

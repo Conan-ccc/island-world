@@ -75,8 +75,8 @@ export async function run(ctx, { rounds }) {
     }
     area.style.transition = 'top .4s'; area.style.top = '40%';
     const { tray, done } = pickOne(ctx, r.options, r.target, items.length ? r.ask : r.prompt);
-    await done;
-    ctx.onSuccess(r.unit, 'count'); results.push({ item: r.unit, type: 'count' }); tick();
+    const { first } = await done;
+    ctx.onSuccess(r.unit, 'count', { first }); results.push({ item: r.unit, type: 'count' }); tick();
     ctx.subject.board(ctx, r.reveal.fact ? { ...r.reveal, pic: null } : { num: r.reveal.num });
     await ctx.speak(r.line);
     await praise(ctx);

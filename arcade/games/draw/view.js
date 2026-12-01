@@ -18,6 +18,8 @@ export function draw(ctx, g) {
   }
   const colors = ['#e97794', '#edbd59', '#6ac9b5', '#8e9bdb'];
   if (g.path.length > 1) {
+    ctx.save();
+    if (g.lineBasket !== g.basket) ctx.globalAlpha = .35;
     const line = offset => {
       ctx.beginPath(); ctx.moveTo(g.path[0].x, g.path[0].y + offset);
       for (const p of g.path.slice(1)) ctx.lineTo(p.x, p.y + offset);
@@ -30,6 +32,7 @@ export function draw(ctx, g) {
       ctx.strokeStyle = colors[stripe]; ctx.lineWidth = 9;
       line(offset);
     }
+    ctx.restore();
   }
   for (const c of g.clouds) {
     if (!drawStrip(ctx, art?.cloud, c.x - c.w / 2, c.y, c.w, c.h)) {

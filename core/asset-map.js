@@ -366,6 +366,7 @@ export const COMMON = new Set([
   'voice/1f468252.mp3',
   'voice/27a8931f.mp3',
   'voice/2bc4531c.mp3',
+  'voice/38bd4d00.mp3',
   'voice/391e1307.mp3',
   'voice/3fb8b16b.mp3',
   'voice/4659de59.mp3',

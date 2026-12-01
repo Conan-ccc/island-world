@@ -37,8 +37,7 @@ export function draw(ctx, g) {
     ctx.beginPath(); ctx.arc(g.x, g.y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
   ctx.strokeStyle = '#a28c6f'; ctx.lineWidth = 3;
-  ctx.beginPath(); ctx.arc(500, 350, 24, 0, Math.PI * 2); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(500, 350); ctx.lineTo(500 + g.tiltX * 42, 350 + g.tiltY * 42); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(g.x, g.y); ctx.lineTo(g.x + g.tiltX * 42, g.y + g.tiltY * 42); ctx.stroke();
   ctx.fillStyle = '#fff9e9'; ctx.beginPath(); ctx.roundRect(190, 630, 620, 48, 20); ctx.fill();
   ctx.fillStyle = '#614832'; ctx.textAlign = 'center'; ctx.font = 'bold 25px sans-serif';
   ctx.fillText(g.surprised ? '앗! 다시 굴려 볼까?' : '가고 싶은 쪽으로 꾹! 떼면 천천히 멈춰', 500, 662);

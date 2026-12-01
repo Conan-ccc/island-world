@@ -1,3 +1,4 @@
+import { masteryCountOf } from './level.js';
 // Parent gate and parent panel (text is fine here: adults only), one for every subject.
 // What a subject does its own way (its settings rows, words, "mark as cleared" rule, first-run check) is subject.parent.
 import { exportCode, importCode, saveState, clearSubject, claimSubjects, CLAIM_ALL, CODE_PREFIX, SUBJECTS } from './save.js';
@@ -107,8 +108,8 @@ function progressHtml(state, subject) {
     const title = ISLANDS[n]?.title || '';
     const items = ISLANDS[n] ? subject.content.islandUnits(n, { profile: state.profile }) : Object.keys(isl.mastery);
     if (!isl) return `<tr><td>${n}섬<br><span style="color:#888;font-size:12px">${title}</span></td><td>아직 안 감</td><td>0/${items.length}</td><td>0일</td></tr>`;
-    const mastered = items.filter(it => isMastered(isl, it));
-    const left = items.filter(it => !isMastered(isl, it)).map(it => {
+    const mastered = items.filter(it => isMastered(isl, it, masteryCountOf(subject.id, n)));
+    const left = items.filter(it => !isMastered(isl, it, masteryCountOf(subject.id, n))).map(it => {
       const m = isl.mastery[it] || { count: 0, types: [] };
       return `${esc(label(n, it))}(${m.count}회·놀이 ${m.types.length}종)`;
     });

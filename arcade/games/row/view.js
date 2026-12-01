@@ -34,7 +34,7 @@ export function draw(ctx, g, { heroId = 'pal', time = 0 } = {}) {
   }
   ctx.save();ctx.translate(g.x,BOAT_Y);ctx.rotate(g.angle);ctx.scale(g.mods.small * 3,g.mods.small * 3);
   for (const side of [-1,1]) {
-    ctx.save();ctx.translate(side*18,0);ctx.rotate(-side*(.7+(g.lastSide===-side?Math.sin(g.paddle/.3*Math.PI)*.5:0)));
+    ctx.save();ctx.translate(side*18,0);ctx.rotate(-side*(.7+(g.lastSide===side?Math.sin(g.paddle/.3*Math.PI)*.5:0)));
     if (!drawAsset(ctx,art?.oar,-7,-8,14,36)) {ctx.fillStyle='#b87c42';ctx.fillRect(-6,0,12,28);}ctx.restore();
   }
   if (!drawAsset(ctx,art?.boat,-25,-35,50,70)) {ctx.fillStyle='#f4ad54';ctx.strokeStyle='#68442c';ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(0,0,25,35,0,0,Math.PI*2);ctx.fill();ctx.stroke();}

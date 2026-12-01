@@ -2,7 +2,7 @@
 import { SUBJECTS, repairRoom, repairQuests } from './save.js';
 import { countStars } from './stars.js';
 
-export const LADDER = [10, 25, 45, 70, 100, 135, 175, 220, 270, 325, 385, 450];
+export const LADDER = [10, 25, 45, 215, 385, 555, 725, 895, 1065, 1235, 1405, 1575];
 export const LADDER_ITEMS = ['teddy', 'bed', 'ball', 'rug', 'lamp', 'toybox', 'bookshelf', 'plant', 'table', 'chair', 'clock', 'musicbox'];
 const friends = [
   ['friend-cow', 'friend-pig', 'friend-lamb'], ['ladybug', 'bee', 'caterpillar'],
@@ -30,13 +30,14 @@ export function openQuestGift(value, valueQuest, id) {
   return { room: { ...room, owned: [...new Set([...room.owned, id])] }, quest: { ...quest, gift: true } };
 }
 export function pendingGifts(state) {
-  return Math.max(0, LADDER.filter(n => countStars(state) >= n).length - repairRoom(state?.room).opened);
+  const stars = countStars(state), room = repairRoom(state?.room);
+  return Math.max(0, Math.max(room.floor, LADDER.filter(n => stars >= n).length) - room.opened);
 }
 export function nextGift(state) {
-  const i = repairRoom(state?.room).opened;
+  const { opened: i, floor } = repairRoom(state?.room);
   if (i === LADDER.length) return null;
   const previous = LADDER[i - 1] || 0, next = LADDER[i];
-  return { item: LADDER_ITEMS[i], previous, next, progress: Math.max(0, Math.min(1, (countStars(state) - previous) / (next - previous))) };
+  return { item: LADDER_ITEMS[i], previous, next, progress: i < floor ? 1 : Math.max(0, Math.min(1, (countStars(state) - previous) / (next - previous))) };
 }
 export function openStarGift(state) {
   const room = repairRoom(state?.room);

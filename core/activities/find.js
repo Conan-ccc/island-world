@@ -1,6 +1,6 @@
 import { onTap } from '../tap.js';
 // 찾기: tap every card that shows what you heard (and see on the board)
-import { scene, shuffle, at, el, glow, unglow, wiggle, buddy, wait, center, ask, praise, progress, asset } from './common.js';
+import { beginQuestion, scene, shuffle, at, el, glow, unglow, wiggle, buddy, wait, center, ask, praise, progress, asset } from './common.js';
 
 // what a subject's look may change (ctx.subject.look.find): the size of a plain card, a font for plain-text tokens
 const LOOK = {
@@ -55,7 +55,7 @@ function spread(stage, cards, jitter, cols) {
   });
 }
 
-export async function run(ctx, { target, unit = target, decoys, count = 5, show, reveal, line, prompt, listenOnly }) {
+export async function run(ctx, { target, unit = target, decoys, count = 5, show, reveal, line, prompt, listenOnly, revealOnHint }) {
   const T = ctx.subject.token, L = { ...LOOK, ...ctx.subject.look?.find };
   scene(ctx, 'beach');
   buddy(ctx);
@@ -84,10 +84,11 @@ export async function run(ctx, { target, unit = target, decoys, count = 5, show,
   // the screen is turned or resized while the play is open: the cards take their places again (same jitter)
   const again = () => { if (ctx.stage.isConnected) spread(ctx.stage, cards, jitter, cols); else globalThis.removeEventListener?.('resize', again); };
   globalThis.addEventListener?.('resize', again);
+  beginQuestion(ctx, { show, reveal, listenOnly, revealOnHint }, again);
   ask(ctx, prompt, cards.find(x => x.dataset.text === target));
   const results = [];
   const tick = progress(ctx, count);
-  let left = count, wrong = 0;
+  let left = count, wrong = 0, totalWrong = 0;
   await new Promise(done => {
     for (const c of cards) onTap(c, () => {
       if (c.dataset.found) return;
@@ -105,12 +106,14 @@ export async function run(ctx, { target, unit = target, decoys, count = 5, show,
           }
           ctx.sfx('giggle');
         } else { c.style.transform = 'translateY(-60px) scale(.6)'; c.style.opacity = '0'; }
-        ctx.onSuccess(unit, 'find'); results.push({ item: unit, type: 'find' });
+        if (left === 1) ctx.onSuccess(unit, 'find', { first: totalWrong === 0 && !ctx.hinted });
+        results.push({ item: unit, type: 'find' });
+        ctx.promptTarget = cards.find(x => x.dataset.text === target && !x.dataset.found);
         left -= 1; wrong = 0; unglow(ctx.stage); tick();
         if (left === 0) setTimeout(done, 500);
       } else {
         wiggle(c); ctx.sfx('boing'); ctx.speak(T.say(c.dataset.text));
-        wrong += 1;
+        wrong += 1; totalWrong += 1;
         if (wrong >= 2) glow(cards.find(x => x.dataset.text === target && !x.dataset.found));
       }
     });

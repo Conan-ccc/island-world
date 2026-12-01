@@ -19,7 +19,8 @@ import { mapZones, nearestZone } from './map-zones.js';
 //   onIslandStart(n), content, themes, curriculum, lines, voice, runners
 import { loadState, saveState, claimSubjects, newIsland } from './save.js';
 import { adoptLegacy } from './legacy.js';
-import { recordSuccess, markVisit, islandProgress, isMastered, MASTERY_COUNT, MASTERY_TYPES } from './mastery.js';
+import { masteryCountOf } from './level.js';
+import { recordSuccess, markVisit, islandProgress, isMastered, MASTERY_TYPES } from './mastery.js';
 import { charHtml, DECORATIONS } from './characters.js';
 import { speak, phrase, unlockSpeech, setSpeechVolume, stopSpeech, preloadSpeech, configureSpeech } from './speech.js';
 import { playSfx, burst, unlockAudio, setVolume, setMusic, playMusic, preloadSfx } from './fx.js';
@@ -31,6 +32,8 @@ import { balloonParty } from './party.js';
 import * as catchPlay from './activities/catch.js';
 import * as hop from './activities/hop.js';
 import * as scratch from './activities/scratch.js';
+import * as sort from './activities/sort.js';
+import * as order from './activities/order.js';
 import * as fruit from './activities/fruit.js';
 import * as bridge from './activities/bridge.js';
 import * as count from './activities/count.js';
@@ -47,7 +50,7 @@ export const today = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-const ALL_RUNNERS = { fruit, bridge, count, compare, next, gift, door, find, rise, pairs, catch: catchPlay, hop, scratch };
+const ALL_RUNNERS = { sort, order, fruit, bridge, count, compare, next, gift, door, find, rise, pairs, catch: catchPlay, hop, scratch };
 
 const IDLE_MS = 9000; // nothing touched and nothing said for this long: say the question again
 const FALLBACK_SPOTS = [[22, 25], [50, 15], [82, 32], [80, 72], [30, 70], [62, 60]];
@@ -59,26 +62,50 @@ const PLAY_BADGE = '<svg viewBox="0 0 64 64" width="64" height="64"><circle cx="
 const CROWN = '<svg viewBox="0 0 40 30" width="30" height="22"><path d="M3 26 L6 8 L14 16 L20 4 L26 16 L34 8 L37 26Z" fill="#FFC93C" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/></svg>';
 
 // 0..1 progress of one letter: successes count, but a second kind of play is needed to finish
-export function unitScore(island, key) {
+export function unitScore(island, key, count = masteryCountOf()) {
   const m = island.mastery[key];
   if (!m) return 0;
-  if (isMastered(island, key)) return 1;
-  const c = Math.min(m.count, MASTERY_COUNT) / MASTERY_COUNT;
-  return Math.min(0.9, c * (m.types.length >= MASTERY_TYPES ? 1 : 0.75));
+  if (isMastered(island, key, count)) return 1;
+  const c = Math.min(m.count, count) / count;
+  return Math.min(0.9, c);
 }
 
 // How many unfinished letters a place can still help with (0 = nothing left there)
-export function placeNeed(island, units, creditableUnits, type) {
+export function placeNeed(island, units, creditableUnits, type, count = masteryCountOf()) {
   let need = 0;
   for (const u of units) {
-    if (isMastered(island, u) || !creditableUnits.includes(u)) continue;
+    if (isMastered(island, u, count) || !creditableUnits.includes(u)) continue;
     const m = island.mastery[u] || { count: 0, types: [] };
-    if (!m.types.includes(type)) need += 2; else if (m.count < MASTERY_COUNT) need += 1;
+    if (!m.types.includes(type)) need += 2; else if (m.count < count) need += 1;
   }
   return need;
 }
 
+export function playCredits() {
+  const seen = new Set();
+  return (home, item, first) => {
+    const key = JSON.stringify([home, item]);
+    if (first !== true || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  };
+}
+
+export function pickArrow(places, needs, todayPlaces, found, plays, mechsOf, followingNeed = () => 0) {
+  const missing = places.filter(p => !found.includes(p.id));
+  const helpful = places.filter(p => needs[p.id] > 0);
+  const unseen = helpful.filter(p => (plays[p.id] || 0) < mechsOf(p).length);
+  const candidates = missing.length ? missing : unseen.length ? unseen : helpful;
+  // A two-play place may have to be opened once to reach its useful second play.
+  if (!candidates.length) return places.filter(p => followingNeed(p) > 0)
+    .sort((a, b) => followingNeed(b) - followingNeed(a) ||
+      Number(todayPlaces.includes(a.id)) - Number(todayPlaces.includes(b.id)))[0];
+  return candidates.sort((a, b) => needs[b.id] - needs[a.id] ||
+    Number(todayPlaces.includes(a.id)) - Number(todayPlaces.includes(b.id)))[0];
+}
+
 export async function startIsland(subject, n) {
+  const count = masteryCountOf(subject.id, n);
   useFonts(subject);
   applyWorld(subject);
   document.body.dataset.subject = subject.id;
@@ -133,14 +160,14 @@ export async function startIsland(subject, n) {
     return true;
   };
 
-  const needOf = p => placeNeed(island, units, subject.content.creditable(n, mechOf(p), content), MECH_TYPE[mechOf(p)]);
+  const needOf = (p, mech = mechOf(p)) => placeNeed(island, units, subject.content.creditable(n, mech, content), MECH_TYPE[mech], count);
 
   function missionBar() {
-    const done = units.filter(u => isMastered(island, u)).length;
+    const done = units.filter(u => isMastered(island, u, count)).length;
     return `<div class="mission" style="position:absolute;top:12px;left:50%;translate:-50% 0;z-index:7;display:flex;align-items:center;gap:10px;background:rgba(255,255,255,.88);padding:8px 16px;border-radius:26px;box-shadow:0 8px 18px rgba(60,40,80,.18);max-width:80vw;flex-wrap:wrap;justify-content:center">
       ${units.map(u => {
-        const s = unitScore(island, u), full = s >= 1;
-        return `<button class="unit" data-u="${u.replace(/"/g, '')}" style="position:relative;border:none;min-width:58px;height:58px;padding:0 8px;border-radius:29px;font-size:${subject.unitFont ? subject.unitFont(u) : 34}px;font-weight:800;color:${full ? '#7A4A00' : '#4A3A48'};background:${full ? 'radial-gradient(circle at 35% 30%,#FFF6C2,#FFC93C)' : `conic-gradient(#FF8FB1 ${Math.round(s * 360)}deg,#EEE6F2 0)`};box-shadow:inset 0 0 0 5px #fff">${full ? `<span style="position:absolute;top:-14px;left:50%;translate:-50% 0">${CROWN}</span>` : ''}<span style="position:relative">${subject.unitBadge(u, kind)}</span></button>`;
+        const s = unitScore(island, u, count), full = s >= 1;
+        return `<button class="unit" data-u="${u.replace(/"/g, '')}" style="position:relative;border:none;min-width:58px;height:58px;padding:0 8px;border-radius:29px;font-size:${subject.unitFont ? subject.unitFont(u) : 34}px;font-weight:800;color:${full ? '#7A4A00' : '#4A3A48'};background:${full ? 'radial-gradient(circle at 35% 30%,#FFF6C2,#FFC93C)' : `conic-gradient(#FF8FB1 ${Math.round(s * 360)}deg,#EEE6F2 0)`};box-shadow:inset 0 0 0 5px #fff">${full ? `<span style="position:absolute;top:-14px;left:50%;translate:-50% 0">${CROWN}</span>` : ''}<span style="position:relative">${subject.unitBadge(u, kind)}</span><span aria-hidden="true" style="position:absolute;bottom:2px;left:50%;translate:-50% 0;display:flex;gap:3px">${Array.from({ length: MASTERY_TYPES }, (_, i) => `<i style="width:6px;height:6px;border-radius:50%;background:${i < (island.mastery[u]?.types.length || 0) ? '#963753' : '#d8cdd6'}"></i>`).join('')}</span></button>`;
       }).join('')}
       <span style="font-size:15px;color:#8a7a88;white-space:nowrap">${done} / ${units.length}</span>
     </div>`;
@@ -150,19 +177,19 @@ export async function startIsland(subject, n) {
     const zones = mapZones(theme.places.map(p => spots[p.id]));
     let travel = 0, destination = null, opened = false;
     const needs = Object.fromEntries(theme.places.map(p => [p.id, needOf(p)]));
-    const notToday = theme.places.filter(p => !H.today.places.includes(p.id));
-    const best = [...theme.places].sort((a, b) => (needs[b.id] - needs[a.id]) || ((notToday.includes(b) ? 1 : 0) - (notToday.includes(a) ? 1 : 0)))[0];
-    const showBest = best && needs[best.id] > 0;
+    const found = questState(H.quests[n]).found;
+    const best = pickArrow(theme.places, needs, H.today.places, found, island.plays, subject.themes.mechsOf,
+      p => needOf(p, mechAt(p, (island.plays[p.id] || 0) + 1)));
     app.innerHTML = `<div class="imap" style="position:absolute;left:50%;top:50%;width:max(100vw,160vh);height:max(62.5vw,100vh);translate:-50% -50%;overflow:hidden">
         <div class="scene-bg" style="background-image:url(${asset(theme.map)});animation-duration:40s"></div>
         <div class="cloudshade" style="top:6%"></div><div class="cloudshade" style="top:50%;animation-delay:-15s;animation-duration:40s"></div>
         ${theme.places.map((p, i) => {
           const [x, y] = spots[p.id];
-          const need = needs[p.id];
-          return `<div class="place zone ${need > 0 ? 'unfinished' : 'done'}" data-id="${p.id}" style="position:absolute;left:${x}%;top:${y}%;width:${zones[i].radius * 2}%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;cursor:pointer">
+          const play = !found.includes(p.id) || p === best;
+          return `<div class="place zone ${play ? 'unfinished' : 'done'}" data-id="${p.id}" style="position:absolute;left:${x}%;top:${y}%;width:${zones[i].radius * 2}%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;cursor:pointer">
 
-            <div style="position:absolute;right:4%;top:2%;pointer-events:none" class="place-badge">${need > 0 ? PLAY_BADGE : CHECK}</div>
-            ${showBest && p.id === best.id ? (y < 30
+            <div style="position:absolute;right:4%;top:2%;pointer-events:none" class="place-badge">${play ? PLAY_BADGE : CHECK}</div>
+            ${p === best ? (y < 30
               ? `<div class="arrow" style="position:absolute;left:50%;bottom:-48px;translate:-50% 0;pointer-events:none"><div style="rotate:0deg">${ARROW}</div></div>`
               : `<div class="arrow" style="position:absolute;left:50%;top:-48px;translate:-50% 0;pointer-events:none">${ARROW}</div>`) : ''}</div>`;
         }).join('')}
@@ -222,25 +249,6 @@ export async function startIsland(subject, n) {
 
   }
 
-  function onSuccess(item, type) {
-    // review questions from earlier islands count on the island the unit belongs to (subjects with recordIsland)
-    if (subject.recordIsland) {
-      const home = subject.recordIsland(item, n);
-      if (home === null) return;
-      const key = String(home);
-      if (!H.islands[key]) H.islands[key] = newIsland();
-      const rec = H.islands[key];
-      const newly = recordSuccess(rec, item, type);
-      rec.mastery[item].lastAt = Date.now();
-      saveState(state);
-      if (newly) playSfx('fanfare');
-      return;
-    }
-    const newly = recordSuccess(island, item, type);
-    saveState(state);
-    if (newly) playSfx('fanfare');
-  }
-
   async function giveReward() {
     if (H.lastRewardDay === today()) return;
     const left = DECORATIONS.filter(d => !H.decorations.includes(d.id));
@@ -276,6 +284,7 @@ export async function startIsland(subject, n) {
     let closed = false;
     const closedP = new Promise(res => onTap(back, () => { closed = true; res('closed'); }));
     let talking = 0, lastAct = Date.now(), nudges = 0;
+    const takeCredit = playCredits();
     const ctx = {
       subject, stage: inner, phrase, sfx: playSfx, burst, rng: Math.random, speakLines: LINES, skin: place.skin || {}, settings: H.settings,
       speak: t => {
@@ -283,7 +292,17 @@ export async function startIsland(subject, n) {
         talking += 1;
         return speak(t).finally(() => { talking -= 1; lastAct = Date.now(); });
       },
-      characterHtml: charHtml(H.characterId, H.stage, { decoration: H.wearing }), onSuccess,
+      characterHtml: charHtml(H.characterId, H.stage, { decoration: H.wearing }),
+      onSuccess(item, type, { first } = {}) {
+        const home = subject.recordIsland ? subject.recordIsland(item, n) : n;
+        if (closed || home == null || !takeCredit(home, item, first)) return;
+        const rec = H.islands[home] ||= newIsland();
+        const newly = recordSuccess(rec, item, type, masteryCountOf(subject.id, home));
+        if (subject.recordIsland) rec.mastery[item].lastAt = Date.now();
+        saveState(state);
+        if (newly) playSfx('fanfare');
+      },
+      resetNudges() { nudges = 0; lastAct = Date.now(); },
     };
     // a child who is stuck or looking away hears the question again; the second time the answer lights up
     for (const ev of ['pointerdown', 'pointermove', 'pointerup']) stage.addEventListener(ev, () => { lastAct = Date.now(); if (ev === 'pointerdown') nudges = 0; }, true);
@@ -291,7 +310,7 @@ export async function startIsland(subject, n) {
       if (closed || talking > 0 || !ctx.prompt || nudges >= 2 || Date.now() - lastAct < IDLE_MS) return;
       nudges += 1; lastAct = Date.now();
       ask(ctx, ctx.prompt, ctx.promptTarget);
-      if (nudges >= 2 && ctx.promptTarget?.isConnected) glow(ctx.promptTarget);
+      if (nudges >= 2 && ctx.promptTarget?.isConnected) { ctx.hinted = true; glow(ctx.promptTarget); }
     }, 1000);
     const outcome = await Promise.race([RUNNERS[mech].run(ctx, mechs[mech]()).then(() => 'done').catch(err => { console.error(err); return 'error'; }), closedP]);
     clearInterval(idle);
@@ -309,8 +328,8 @@ export async function startIsland(subject, n) {
       stopSpeech();
       await giveReward();
     }
-    const pr = islandProgress(island, units, []);
-    if (pr.cleared && !island.cleared) return clearIsland();
+    const pr = islandProgress(island, units, theme.places.map(p => p.id), questState(H.quests[n]).found, count);
+    if (outcome === 'done' && pr.cleared && !island.cleared) return clearIsland();
     renderMap();
   }
 

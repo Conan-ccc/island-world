@@ -3,6 +3,7 @@ export const meta = { id: 'beat', name: '둥둥 북', control: 'tap', body: fals
   how: '동그라미가 북 위에 올 때 맞춰서 두드려!', goal: '북 위에 올 때 두드려!',
   accepts: { speed: 3, reach: 3, time: 2 } };
 export const DRUM_X = 200, DRUM_Y = 320;
+const EARLY_ZONE = 2;
 export const difficulty = row => row.speed + row.need * 10 + 100 / row.gap + 100 - row.window;
 function random(g) { g.random = (Math.imul(g.random, 1664525) + 1013904223) >>> 0; return g.random / 4294967296; }
 export function init(row, { mods, rng }) {
@@ -22,17 +23,24 @@ export function step(g, input, dt) {
   for (const note of g.notes) note.x -= speed * dt;
   // Consume each passed note once, using the same window that the ring shows.
   while (g.notes.length && g.notes[0].x < DRUM_X - window) {
-    g.notes.shift(); events.push({ type: 'bad', x: DRUM_X, y: DRUM_Y });
+    if (!g.notes.shift().played) events.push({ type: 'bad', x: DRUM_X, y: DRUM_Y });
   }
   if (input.pressed && !g.cool) {
     g.cool = .12; g.pulse = .18;
-    events.push({ type: 'sound', name: 'tap' });
-    const note = g.notes[0];
-    if (note && Math.abs(note.x - DRUM_X) <= window) {
-      g.notes.shift(); g.score++;
+    const index = g.notes.findIndex(n => !n.played);
+    const note = g.notes[index], offset = note ? note.x - DRUM_X : Infinity;
+    const early = offset > window && offset <= EARLY_ZONE * window;
+    events.push({ type: 'sound', name: early ? 'boing' : 'tap' });
+    if (Math.abs(offset) <= window) {
+      g.notes.splice(index, 1); g.score++;
       events.push({ type: 'good', x: DRUM_X, y: DRUM_Y });
       if (g.score >= g.need) { events.push({ type: 'goal' }); return events; }
-    } else if (g.row.strict) events.push({ type: 'bad', x: DRUM_X, y: DRUM_Y });
+    } else if (early) {
+      note.played = true;
+      if (g.row.strict) events.push({ type: 'bad', x: DRUM_X, y: DRUM_Y });
+    } else if (g.row.strict && !g.notes.some(n => n.played)) {
+      events.push({ type: 'bad', x: DRUM_X, y: DRUM_Y });
+    }
   }
   if (g.remaining !== null) {
     g.remaining -= dt;
@@ -43,15 +51,23 @@ export function step(g, input, dt) {
   }
   return events;
 }
-// Remember only our own attempted note IDs, so delayed observations cannot repeat a tap.
+// Estimate the arrival once per observed note, including imprecision in timing the tap.
 const actions = new WeakMap();
 export function policy(seen, skill, rng) {
   const idle = { down: false, pressed: false, x: DRUM_X, y: DRUM_Y };
-  const note = seen.notes[0];
-  if (!note || note.id <= (actions.get(rng) ?? 0) || seen.cool > 0) return idle;
-  const predicted = note.x - seen.row.speed * seen.mods.speed * skill.reactMs / 1000;
-  if (predicted > DRUM_X + seen.row.window * seen.mods.reach * .25) return idle;
-  actions.set(rng, note.id);
+  const note = seen.notes.find(n => !n.played);
+  if (!note) return idle;
+  let plan = actions.get(rng);
+  if (!plan || note.id > plan.id) {
+    const travel = (note.x - DRUM_X) / (seen.row.speed * seen.mods.speed);
+    const error = (rng() * 2 - 1) * skill.jitterMs * 1.5 / 1000;
+    plan = { id: note.id, wait: travel - skill.reactMs / 1000 + error, tapped: false };
+    actions.set(rng, plan);
+  }
+  if (note.id !== plan.id || plan.tapped) return idle;
+  plan.wait -= 1 / 60;
+  if (plan.wait > 0) return idle;
+  plan.tapped = true;
   return { ...idle, down: true, pressed: true };
 }
 export function snapshot(g) {

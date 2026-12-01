@@ -1,5 +1,5 @@
 // Mastery tracking and island clear rule (pure)
-export const MASTERY_COUNT = 5;
+import { masteryCountOf } from './level.js';
 export const MASTERY_TYPES = 2;
 export const MIN_DAYS = 0; // no waiting: an island clears as soon as everything is learned
 
@@ -8,17 +8,17 @@ function entry(island, item) {
   return island.mastery[item];
 }
 
-export function isMastered(island, item) {
+export function isMastered(island, item, count = masteryCountOf()) {
   const m = island.mastery[item];
-  return !!m && m.count >= MASTERY_COUNT && m.types.length >= MASTERY_TYPES;
+  return !!m && m.count >= count && m.types.length >= MASTERY_TYPES;
 }
 
-export function recordSuccess(island, item, type) {
-  const before = isMastered(island, item);
+export function recordSuccess(island, item, type, count = masteryCountOf()) {
+  const before = isMastered(island, item, count);
   const m = entry(island, item);
   m.count += 1;
   if (!m.types.includes(type)) m.types.push(type);
-  return !before && isMastered(island, item);
+  return !before && isMastered(island, item, count);
 }
 
 export function markVisit(island, placeId, day) {
@@ -26,11 +26,11 @@ export function markVisit(island, placeId, day) {
   if (!island.days.includes(day)) island.days.push(day);
 }
 
-export function islandProgress(island, items, placeIds) {
-  const mastered = items.filter(it => isMastered(island, it)).length;
-  const allVisited = placeIds.every(p => island.visited.includes(p));
+export function islandProgress(island, items, placeIds, found = [], count = masteryCountOf()) {
+  const mastered = items.filter(it => isMastered(island, it, count)).length;
+  const allVisited = placeIds.length === 6 && placeIds.every(p => found.includes(p));
   const days = island.days.length;
-  return { mastered, total: items.length, allVisited, days, cleared: items.length > 0 && mastered === items.length && days >= MIN_DAYS };
+  return { mastered, total: items.length, allVisited, days, cleared: island.cleared || (items.length > 0 && mastered === items.length && allVisited && days >= MIN_DAYS) };
 }
 
 function shuffle(arr, rng) {
@@ -39,9 +39,9 @@ function shuffle(arr, rng) {
   return a;
 }
 
-export function pickItems(island, items, n, rng = Math.random) {
+export function pickItems(island, items, n, rng = Math.random, count = masteryCountOf()) {
   const uniq = [...new Set(items)];
-  const fresh = shuffle(uniq.filter(it => !isMastered(island, it)), rng);
-  const review = shuffle(uniq.filter(it => isMastered(island, it)), rng);
+  const fresh = shuffle(uniq.filter(it => !isMastered(island, it, count)), rng);
+  const review = shuffle(uniq.filter(it => isMastered(island, it, count)), rng);
   return [...fresh, ...review].slice(0, n);
 }

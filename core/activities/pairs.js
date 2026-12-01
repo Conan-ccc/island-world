@@ -5,6 +5,8 @@ import { onTap } from '../tap.js';
 // A pair says p.sayA / p.say when its side 'a' / 'b' is turned over (nothing when absent) and p.line once matched.
 import { scene, shuffle, el, buddy, wait, praise, progress, asset, center } from './common.js';
 
+const MATCH_COUNTS_AS_FIRST = true;
+
 export async function run(ctx, spec) {
   const { prompt, pairs } = spec;
   const L = { gridClass: 'pairs-grid', cardClass: 'pair-card', setsPrompt: true, mark: () => {}, ...ctx.subject.look.pairs };
@@ -50,7 +52,7 @@ export async function run(ctx, spec) {
         a.done = x.done = true;
         [a, x].forEach(y => { y.card.style.transition = 'transform .4s'; y.card.style.transform = 'scale(1.08)'; });
         const [cx, cy] = center(x.card); ctx.burst(cx, cy, 'stars'); ctx.sfx('success');
-        for (const it of new Set(x.c.p.credit || [])) { ctx.onSuccess(it, 'pairs'); results.push({ item: it, type: 'pairs' }); }
+        for (const it of new Set(x.c.p.credit || [])) { ctx.onSuccess(it, 'pairs', { first: MATCH_COUNTS_AS_FIRST }); results.push({ item: it, type: 'pairs' }); }
         tick();
         await ctx.speak(x.c.p.line);
         left -= 1;

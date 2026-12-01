@@ -1,6 +1,8 @@
 // 한글 섬: what the hangul game does its own way. The island engine, core/activities and core/speech read this.
 // The hangul plays show a token as plain bold text whose size follows its length (no token font), and the hangul
 // content builds its questions from phrases: shapeMechs() turns its specs into the shape the core plays read.
+import { masteryCountOf, levelOf, hidesModel } from '../../core/level.js';
+import { isMastered } from '../../core/mastery.js';
 import * as curriculum from './curriculum.js';
 import * as themes from './themes.js';
 import * as strokes from './strokes.js';
@@ -15,7 +17,9 @@ const fill = (key, vars = {}) => (PHRASES[key] || '').replace(/\{(\w+)\}/g, (_, 
 const isJamo = t => !/[가-힣]/.test(t);
 
 // Top letter board: picture + word with the target highlighted, or just a big letter
-export function board(ctx, { pic, word, target, big }) {
+export function board(ctx, spec) {
+  if (!spec) { ctx.stage.querySelector('.board')?.remove(); return; }
+  const { pic, word, target, big } = spec;
   let inner = '';
   if (pic) inner += `<img src="${picUrl(pic)}" alt="">`;
   if (word) {
@@ -124,22 +128,34 @@ const look = {
 
 // the hangul content in the shape the core plays read (the content functions themselves are unchanged)
 const boardOf = r => ({ pic: r.pic, word: r.word, target: r.target });
-function shapeMechs(mechs) {
+function shapeMechs(mechs, level, island, count) {
+  const model = r => {
+    const show = boardOf(r);
+    const hide = hidesModel(level, island.mastery[r.target]?.count ?? 0, isMastered(island, r.target, count));
+    return hide ? { show: null, reveal: show, listenOnly: true, revealOnHint: true } : { show };
+  };
   const out = { ...mechs };
-  const rounds = (mech, key) => () => { const m = mechs[mech](); return { ...m, rounds: m.rounds.map(r => ({ ...r, show: boardOf(r), prompt: fill(key, { item: r.target }) })) }; };
+  const rounds = (mech, key, motion = {}) => () => {
+    const game = mechs[mech]();
+    return { ...game, rounds: game.rounds.map(r => ({
+      ...r, ...model(r), ...motion, prompt: fill(key, { item: r.target }),
+    })) };
+  };
+  const motion = level.speed === 1 ? {} : { speed: level.speed };
   out.fruit = rounds('fruit', 'pickFruit');
-  out.rise = rounds('rise', 'findName');
-  out.catch = rounds('catch', 'catchIt');
+  out.rise = rounds('rise', 'findName', motion);
+  out.catch = rounds('catch', 'catchIt', motion);
   out.hop = rounds('hop', 'hop');
   out.find = () => {
     const f = mechs.find();
-    return { ...f, show: boardOf(f), line: f.word && f.word !== f.target ? `${f.target}! ${f.word}의 ${f.target}!` : f.target, prompt: fill('findName', { item: f.target }) };
+    return { ...f, ...model(f), line: f.word && f.word !== f.target ? `${f.target}! ${f.word}의 ${f.target}!` : f.target, prompt: fill('findName', { item: f.target }) };
   };
   out.gift = () => {
     const m = mechs.gift();
     return { ...m, rounds: m.rounds.map(r => ({
       ...r,
-      prompt: r.role === '나' ? LINES.findMyName : r.role === '기타' ? LINES.thisName : r.role ? fill('giveName', { role: r.role }) : fill('giveGift', { item: r.answer }),
+      prompt: r.role === '나' ? LINES.findMyName : r.role === '기타' ? LINES.thisName : r.role ? fill('giveName', { role: r.role }) : r.pic ? '카드를 줄래?' : fill('giveGift', { item: r.answer }),
+      quietCards: !!r.pic && !r.role,
       line: r.answer,
       credit: [r.answer, ...(r.credit || [])],
     })) };
@@ -210,12 +226,12 @@ export const subject = {
   // ctx = { profile, settings, rng, islands }; the family island (8) is built from the profile's names
   content: {
     islandUnits: (n, ctx = {}) => islandUnits(n, ctx.profile),
-    buildMechs: (n, island, ctx = {}) => shapeMechs(buildMechs(n, ctx.profile, island, ctx.rng)),
+    buildMechs: (n, island, ctx = {}) => shapeMechs(buildMechs(n, ctx.profile, island, ctx.rng), levelOf(n), island, masteryCountOf('hangul', n)),
     creditable: (n, mech, ctx = {}) => creditable(n, mech, ctx.profile),
   },
   lines: LINES,
   voice: { index: VOICE_FILES, hash: voiceHash, base: 'voice/', phrases: PHRASES, extra: { suffixes: SUFFIXES, spokenForm, keepTtsResult: true } },
-  runners: ['fruit', 'bridge', 'gift', 'door', 'find', 'rise', 'pairs', 'catch', 'hop', 'scratch'],
+  runners: ['sort', 'fruit', 'bridge', 'gift', 'door', 'find', 'rise', 'pairs', 'catch', 'hop', 'scratch'],
   features: { party: true, plays: true },
   token: { html: t => esc(t), say: t => t, isSpecial: () => true },
   board,

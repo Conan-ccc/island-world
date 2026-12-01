@@ -21,15 +21,15 @@ export async function run(ctx, { keys, unitOf = {}, lines = {}, guideOpacity = 0
     ctx.stage.appendChild(pad);
     ctx.prompt = ctx.speakLines.traceDoor;
     // the line to trace is there from the start
-    let tracer, isDone = false, touched = false;
+    let tracer, isDone = false, touched = false, first = true;
     const traced = new Promise(done => {
-      tracer = createTracer(pad, key, { strokes: ctx.subject.strokes, speak, guideOpacity, ...L.tracer(key), onComplete: () => { isDone = true; done(); }, onStroke: () => { touched = true; }, onHelp: () => ctx.speak(ctx.speakLines.helpTrace) });
+      tracer = createTracer(pad, key, { strokes: ctx.subject.strokes, speak, guideOpacity, ...L.tracer(key), onComplete: () => { isDone = true; done(); }, onStroke: (_, ok) => { touched = true; if (!ok) first = false; }, onHelp: () => { first = false; ctx.speak(ctx.speakLines.helpTrace); } });
     });
     if (L.promptAfterLine) Promise.resolve(ctx.speak(ctx.boardLine)).then(() => { if (!isDone && !touched && pad.isConnected) ctx.speak(ctx.prompt); });
     else ctx.speak([...[ctx.boardLine].flat(), ctx.prompt]);
     await traced;
     cheer(ctx, pad); tick();
-    if (unitOf[key]) { ctx.onSuccess(unitOf[key], 'trace'); results.push({ item: unitOf[key], type: 'trace' }); }
+    if (unitOf[key]) { ctx.onSuccess(unitOf[key], 'trace', { first }); results.push({ item: unitOf[key], type: 'trace' }); }
     await ctx.speak(ctx.boardLine);
     await praise(ctx);
     pad.style.transform = 'scale(.2) rotate(20deg)'; pad.style.opacity = '0';

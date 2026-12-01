@@ -70,7 +70,7 @@ export const subject = {
   },
   lines: LINES,
   voice: { index: VOICE_FILES, hash: voiceHash, base: 'voice/', phrases: { ...SUFFIXES, tryAgain: LINES.tryAgain, great: LINES.great, soon: LINES.soon, cleared: LINES.cleared }, extra: {} },
-  runners: ['fruit', 'count', 'compare', 'next', 'gift', 'door', 'find', 'rise', 'pairs', 'catch', 'hop', 'scratch'],
+  runners: ['sort', 'order', 'fruit', 'count', 'compare', 'next', 'gift', 'door', 'find', 'rise', 'pairs', 'catch', 'hop', 'scratch'],
   features: { party: true, plays: true },
   token: { html: tokenHtml, say: tokenSay, isSpecial: isNum },
   board: (ctx, spec) => showBoard(ctx, boardHtml(spec)),

@@ -3,6 +3,7 @@ export const meta = { id: 'tilt', name: '데굴데굴 미로', control: 'drag', 
   how: '가고 싶은 쪽을 누르고 움직여 구슬을 굴려 봐!', goal: '구슬을 굴려 별을 모아 봐!',
   accepts: { speed: 3, small: 2 }, feel: ['speed', 'gap', 'hole'] };
 export const BALL = 20, STAR = 25;
+const TILT_RANGE = 150;
 export const SPAWN = { x: 100, y: 550 };
 export const difficulty = row => row.speed;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -34,10 +35,11 @@ export function step(g, input, dt) {
   const events = [];
   if (g.rest > 0) { g.rest = Math.max(0, g.rest - dt); return events; }
   g.surprised = false;
-  g.tiltX = input.down && Number.isFinite(input.x) ? clamp((input.x - 500) / 300, -1, 1) : 0;
-  g.tiltY = input.down && Number.isFinite(input.y) ? clamp((input.y - 350) / 250, -1, 1) : 0;
-  const norm = Math.max(1, Math.hypot(g.tiltX, g.tiltY));
-  g.tiltX /= norm; g.tiltY /= norm;
+  const dx = input.x - g.x, dy = input.y - g.y, distance = Math.hypot(dx, dy);
+  const active = input.down && Number.isFinite(distance) && distance > BALL * g.mods.small;
+  const scale = Math.max(distance, TILT_RANGE);
+  g.tiltX = active ? dx / scale : 0;
+  g.tiltY = active ? dy / scale : 0;
   const radius = BALL * g.mods.small, count = Math.max(1, Math.ceil(dt / (1 / 120))), h = dt / count;
   for (let i = 0; i < count; i++) {
     const drag = Math.exp(-h / .18), speed = g.row.speed * g.mods.speed;
@@ -84,7 +86,7 @@ export function routeMap(g) {
   }
   const map = nodes.map((p, i) => ({ ...p, distance: dist[i] })); routes.set(key, map); return map;
 }
-export function policy(seen) {
+function aim(seen, reach) {
   if (seen.rest > 0) return { down: false, x: 500, y: 350 };
   const map = routeMap(seen);
   let target = null, best = Infinity;
@@ -101,7 +103,21 @@ export function policy(seen) {
   if (!target) return { down: false, x: 500, y: 350 };
   const dx = target.x - seen.x - seen.vx * .18, dy = target.y - seen.y - seen.vy * .18;
   const scale = Math.max(80, Math.hypot(dx, dy));
-  return { down: true, x: 500 + 300 * dx / scale, y: 350 + 250 * dy / scale };
+  return { down: true, x: clamp(seen.x + reach * dx / scale, 0, 1000),
+    y: clamp(seen.y + reach * dy / scale, 0, 700) };
+}
+
+const hands = new WeakMap();
+export function policy(seen, skill, rng) {
+  if (!rng) return aim(seen, TILT_RANGE);
+  const hand = hands.get(rng);
+  if (hand && --hand.frames > 0) return hand.input;
+  // Make one directional gesture per reaction. Longer gestures reach farther
+  // across the board. The finger stays at that point until the next decision.
+  const reach = Math.max(TILT_RANGE, skill.reactMs * .64);
+  const input = aim(seen, reach);
+  hands.set(rng, { input, frames: skill.reactMs * 60 / 1000 });
+  return input;
 }
 export function snapshot(g) {
   return { ...g, row: { ...g.row }, mods: { ...g.mods }, walls: g.walls.map(p => ({ ...p })),

@@ -1,9 +1,19 @@
 // The one save of the island world (pure; storage is injected so tests can use a fake).
 // The three old games live on the same origin: their keys are read by legacy.js and never written or removed here,
 // and nothing clears the whole storage.
+import { countStars } from './stars.js';
+
 export const SAVE_KEY = 'island-world-save';
 export const SAVE_VERSION = 1;
 export const CODE_PREFIX = 'IW1:';
+
+// Entitlements earned before FIX11. Used only for saves without room.floor.
+const LEGACY_LADDER = [10, 25, 45, 70, 100, 135, 175, 220, 270, 325, 385, 450];
+const LEGACY_GAME_STARS = Object.freeze({ run: 0, float: 0, stack: 0, pour: 30, paddle: 40, light: 75, aim: 90, pinball: 140, echo: 160, cross: 225,
+  fish: 250, herd: 330, beat: 360, train: 450, toss: 480, balance: 590, trace: 620, tilt: 760, cups: 800, pipe: 950,
+  lane: 1000, draw: 1150, swing: 1200, jelly: 1320, slice: 1450, bowl: 1580, chase: 1700, garden: 1850, signal: 2000, whirl: 2150,
+  rocket: 2300, row: 2450, curl: 2600, seesaw: 2800, wheel: 3000, sling: 3200, tree: 3400, switch: 3700, march: 4000, slide: 4300 });
+const needsRewardFloor = raw => !Object.hasOwn(raw?.room ?? {}, 'floor');
 
 // each subject's own settings (the old games' settings without volume and music, which are shared)
 export const SUBJECT_SETTINGS = {
@@ -39,7 +49,7 @@ export function defaultState() {
     friends: [],
     imported: { hangul: false, english: false, number: false },
     arcade: defaultArcade(),
-    room: { owned: [], placed: [], snacks: 0, opened: 0 },
+    room: { owned: [], placed: [], snacks: 0, opened: 0, floor: 0 },
     saveError: false,
   };
 }
@@ -62,7 +72,8 @@ export function repairRoom(value) {
   const r = isObj(value) ? value : {};
   return { owned: strings(r.owned), placed: (Array.isArray(r.placed) ? r.placed : []).filter(p =>
     isObj(p) && typeof p.id === 'string' && [p.x, p.y].every(v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100)
-  ).map(({ id, x, y }) => ({ id, x, y })), snacks: bounded(r.snacks, 9), opened: bounded(r.opened, 12) };
+  ).map(({ id, x, y }) => ({ id, x, y })), snacks: bounded(r.snacks, 9), opened: bounded(r.opened, 12),
+    floor: Number.isFinite(r.floor) ? Math.max(0, Math.min(12, Math.trunc(r.floor))) : 0 };
 }
 export function repairQuests(value) {
   const quests = {};
@@ -177,6 +188,12 @@ export function migrate(raw) {
     if (!isObj(sub.settings)) sub.settings = { ...SUBJECT_SETTINGS[subject] };
     for (const [n, isl] of Object.entries(sub.islands)) sub.islands[n] = merge(newIsland(), isl);
   }
+  if (needsRewardFloor(raw)) {
+    const stars = countStars(st);
+    st.room.floor = LEGACY_LADDER.filter(n => n <= stars).length;
+    const earned = Object.keys(LEGACY_GAME_STARS).filter(id => LEGACY_GAME_STARS[id] <= stars);
+    st.arcade.opened = union(st.arcade.opened, earned);
+  }
   return st;
 }
 
@@ -233,7 +250,10 @@ export function loadState(storage, { own = ALL } = {}) {
   const done = st => { OWN.set(st, own); READ.set(st, txt || null); return st; };
   if (!txt) return done(defaultState());
   try {
-    return done(migrate(JSON.parse(txt)));
+    const raw = JSON.parse(txt);
+    const state = done(migrate(raw));
+    if (needsRewardFloor(raw)) saveState(state, storage);
+    return state;
   } catch (e) {
     if (e?.message === 'newer-save') return done({ ...defaultState(), readOnly: true });
     if (!hasCorruptCopy(storage, txt)) {
@@ -256,7 +276,7 @@ function takeOthers(state, now, own, claimed) {
   const room = repairRoom(state.room);
   let base;
   try { base = migrate(JSON.parse(READ.get(state))).room; } catch { /* unreadable baseline: keep local placement and snacks */ }
-  state.room = { ...room, owned: union(room.owned, other.room.owned), opened: Math.max(room.opened, other.room.opened),
+  state.room = { ...room, floor: Math.max(room.floor, other.room.floor), owned: union(room.owned, other.room.owned), opened: Math.max(room.opened, other.room.opened),
     placed: base && JSON.stringify(room.placed) === JSON.stringify(base.placed) ? other.room.placed : room.placed,
     snacks: base ? Math.max(0, Math.min(9, other.room.snacks + room.snacks - base.snacks)) : room.snacks };
   if (!isObj(state.subjects)) state.subjects = {};

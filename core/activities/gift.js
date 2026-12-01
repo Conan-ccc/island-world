@@ -4,7 +4,7 @@ import { onTap } from '../tap.js';
 //   bubble(r) -> { style, html, cls }, card(t, k) -> { style, html, cls, x, y }, solved(bubble, r): the bubble once answered,
 //   and optionally say(t) (a tapped card), again(r) (the line when the bubble or friend is tapped), friendAsks (tapping the friend asks again)
 import { makeDraggable, lockAll } from '../drag.js';
-import { scene, shuffle, at, el, glow, unglow, cheer, buddy, wait, ask, picUrl, praise, progress, asset } from './common.js';
+import { beginQuestion, scene, shuffle, at, el, glow, unglow, cheer, buddy, wait, ask, picUrl, praise, progress, asset } from './common.js';
 
 const FRIENDS = ['friend-rabbit', 'friend-bear', 'friend-duck', 'friend-bird'];
 
@@ -27,11 +27,12 @@ export async function run(ctx, { rounds }) {
       const c = at(el('div', cd.style, cd.html, cd.cls), cd.x, cd.y);
       c.dataset.text = t;
       ctx.stage.appendChild(c);
-      c.addEventListener('pointerdown', () => ctx.speak(L.say(t)));
+      if (!r.quietCards) c.addEventListener('pointerdown', () => ctx.speak(L.say(t)));
       return c;
     });
     const answerCard = cards.find(x => x.dataset.text === r.answer);
     ctx.boardLine = r.prompt;
+    beginQuestion(ctx);
     ask(ctx, r.prompt, answerCard);
     onTap(bubble, () => ask(ctx, L.again(r), answerCard));
     if (L.friendAsks) onTap(friend, () => ask(ctx, L.again(r), answerCard));
@@ -47,13 +48,13 @@ export async function run(ctx, { rounds }) {
             L.solved(bubble, r);
             friend.animate([{ transform: 'translateY(0)' }, { transform: 'translateY(-30px)' }, { transform: 'translateY(0)' }], { duration: 500, iterations: 2 });
             cheer(ctx, friend);
-            for (const it of new Set(r.credit || [])) { ctx.onSuccess(it, 'gift'); results.push({ item: it, type: 'gift' }); }
+            for (const it of new Set(r.credit || [])) { ctx.onSuccess(it, 'gift', { first: wrong === 0 && !ctx.hinted }); results.push({ item: it, type: 'gift' }); }
             tick(); setTimeout(done, 900);
             return true;
           }
           wrong += 1;
           if (wrong >= 2) glow(answerCard);
-          ctx.speak(ctx.phrase('tryAgain'));
+          ctx.speak(r.quietCards ? [L.say(c.dataset.text), ctx.phrase('tryAgain')] : ctx.phrase('tryAgain'));
           return false;
         },
       });

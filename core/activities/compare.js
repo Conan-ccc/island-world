@@ -1,6 +1,6 @@
 import { onTap } from '../tap.js';
 // 많다 적다: two plates of things; tap the one with more (or with fewer). The things are drawn by ctx.subject.draw.qtyHtml.
-import { scene, el, buddy, wait, ask, praise, progress, center, wiggle, glow, unglow } from './common.js';
+import { beginQuestion, scene, el, buddy, wait, ask, praise, progress, center, wiggle, glow, unglow } from './common.js';
 
 export async function run(ctx, { rounds }) {
   const { qtyHtml } = ctx.subject.draw;
@@ -20,6 +20,7 @@ export async function run(ctx, { rounds }) {
     });
     ctx.stage.appendChild(row);
     const target = plates.find(p => p.dataset.n === String(r.right));
+    beginQuestion(ctx);
     ask(ctx, r.prompt, target);
     let wrong = 0;
     await new Promise(done => {
@@ -34,7 +35,7 @@ export async function run(ctx, { rounds }) {
     const [x, y] = center(target); ctx.burst(x, y, 'stars'); ctx.sfx('success');
     target.style.transform = 'scale(1.1)';
     plates.forEach(p => { if (p !== target) p.style.opacity = '.45'; });
-    ctx.onSuccess(r.unit, 'compare'); results.push({ item: r.unit, type: 'compare' }); tick();
+    ctx.onSuccess(r.unit, 'compare', { first: wrong === 0 && !ctx.hinted }); results.push({ item: r.unit, type: 'compare' }); tick();
     ctx.subject.board(ctx, { num: r.right });
     await ctx.speak(r.line);
     await praise(ctx);

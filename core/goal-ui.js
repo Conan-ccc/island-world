@@ -58,7 +58,7 @@ export function mountStarJar({ app, state, save, redraw, before, unlock = () => 
       if (!wrap.isConnected) return;
       const t = Math.min(1, (now - start) / 700), value = Math.round(before + (stars - before) * t);
       label.textContent = value;
-      if (bar) bar.style.width = `${Math.max(0, Math.min(1, (value - next.previous) / (next.next - next.previous))) * 100}%`;
+      if (bar && state.room.opened >= state.room.floor) bar.style.width = `${Math.max(0, Math.min(1, (value - next.previous) / (next.next - next.previous))) * 100}%`;
       if (t < 1) requestAnimationFrame(tick);
     };
     tick(start);

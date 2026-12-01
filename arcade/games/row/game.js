@@ -31,7 +31,7 @@ export function step(g, input, dt) {
   const events = []; g.elapsed += dt; g.paddle = Math.max(0, g.paddle - dt);
   g.cooldown = Math.max(0, g.cooldown - dt);
   if (input.pressed) {
-    const side = input.x < 500 ? 1 : -1;
+    const side = input.x < 500 ? -1 : 1;
     g.angle = clamp(g.angle + side * g.row.turn, -1.1, 1.1);
     g.thrust = Math.min(150, g.thrust + 65); g.lastSide = side; g.paddle = .3; g.strokes++;
     events.push({ type: 'sound', name: 'tap' });
@@ -66,9 +66,11 @@ export function policy(seen, skill, rng) {
   if (hand.wait > 0) return idle;
   hand.wait = skill.reactMs / 1000;
   const desired = clamp((seen.gateX - seen.x) / 160, -.7, .7);
+  // Coast if the boat is moving briskly and either stroke would oversteer.
+  if (seen.thrust > 100 && Math.abs(seen.angle - desired) < seen.row.turn / 2) return idle;
   let side = seen.angle < desired ? 1 : -1;
   if (rng() < skill.wrongRate) side *= -1;
-  return { down: true, pressed: true, x: side === 1 ? 250 : 750, y: 600 };
+  return { down: true, pressed: true, x: side === 1 ? 750 : 250, y: 600 };
 }
 export function snapshot(g) { return { ...g, row: { ...g.row }, mods: { ...g.mods }, obstacles: g.obstacles.map(o => ({ ...o })) }; }
 

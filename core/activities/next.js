@@ -17,11 +17,11 @@ export async function run(ctx, { rounds }) {
     });
     ctx.stage.appendChild(row);
     const { tray, done } = pickOne(ctx, r.options, r.target, r.prompt);
-    await done;
+    const { first } = await done;
     const hole = boxes[r.seq.indexOf(null)];
     hole.style.border = '6px solid #FFC93C'; hole.style.background = '#FFF6C2'; hole.style.color = '#4A3A48';
     hole.firstElementChild.textContent = r.target; hole.style.transform = 'scale(1.12)';
-    ctx.onSuccess(r.unit, 'next'); results.push({ item: r.unit, type: 'next' }); tick();
+    ctx.onSuccess(r.unit, 'next', { first }); results.push({ item: r.unit, type: 'next' }); tick();
     // read the whole row in order
     await ctx.speak(r.seq.map(v => ctx.subject.token.say(v === null ? r.target : v)));
     await praise(ctx);

@@ -9,6 +9,7 @@ export function voiceHash(text) {
 
 // Fixed sentences (full clips)
 export const LINES = {
+  sortAsk: '어느 바구니에 담을까?',
   hello: '안녕! 오늘은 어디로 가볼까?',
   great: '와, 잘했어!', great2: '최고야!', great3: '멋지다!',
   tryAgain: '다시 해볼까?', showWay: '이렇게 해볼까?', traceDoor: '반짝이는 선을 따라 그려볼까?',

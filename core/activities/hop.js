@@ -1,7 +1,7 @@
 import { onTap } from '../tap.js';
 // 징검다리: three stepping stones at a time; tap the one that matches what you heard and the friend hops onto it,
 // stone by stone, all the way to the star on the other side
-import { scene, shuffle, at, el, glow, unglow, wiggle, wait, ask, praise, progress, center } from './common.js';
+import { beginQuestion, scene, shuffle, at, el, glow, unglow, wiggle, wait, ask, praise, progress, center } from './common.js';
 
 // what a subject's look may change (ctx.subject.look.hop): a font for plain-text tokens
 const LOOK = { font: () => '' };
@@ -34,16 +34,17 @@ export async function run(ctx, { rounds }) {
     const unit = r.unit ?? r.target;
     ctx.subject.board(ctx, r.show);
     ctx.boardLine = r.line;
-    const rows = shuffle(ROWS, ctx.rng);
+    const rows = shuffle(r.options.length === 4 ? [34, 51, 68, 85] : ROWS, ctx.rng);
     const stones = r.options.map((t, k) => {
       const letter = T.isSpecial(t);
-      const s = at(el('div', `position:absolute;width:min(15vw,19vh);aspect-ratio:${letter ? '1.12' : '1'};z-index:4;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#4A3A48;${L.font(t)}transition:transform .45s, opacity .45s;transform:scale(.2);opacity:0`, T.html(t, 62), 'stone' + (letter ? '' : ' pic')), colX(i), rows[k]);
+      const s = at(el('div', `position:absolute;width:${r.options.length === 4 ? 'min(14vw,15vh)' : 'min(15vw,19vh)'};aspect-ratio:${letter ? '1.12' : '1'};z-index:4;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#4A3A48;${L.font(t)}transition:transform .45s, opacity .45s;transform:scale(.2);opacity:0`, T.html(t, 62), 'stone' + (letter ? '' : ' pic')), colX(i), rows[k]);
       s.dataset.text = t;
       ctx.stage.appendChild(s);
       requestAnimationFrame(() => { s.style.transform = 'scale(1)'; s.style.opacity = '1'; });
       return s;
     });
     const target = stones.find(x => x.dataset.text === r.target);
+    beginQuestion(ctx, r);
     ask(ctx, r.prompt, target);
     let wrong = 0, solved = false;
     await new Promise(done => {
@@ -65,7 +66,7 @@ export async function run(ctx, { rounds }) {
     });
     await jumpTo(colX(i), parseFloat(target.style.top));
     const [x, y] = center(target); ctx.burst(x, y, 'stars'); ctx.sfx('sparkle');
-    ctx.onSuccess(unit, 'hop'); results.push({ item: unit, type: 'hop' }); tick();
+    ctx.onSuccess(unit, 'hop', { first: wrong === 0 && !ctx.hinted }); results.push({ item: unit, type: 'hop' }); tick();
     if (r.listenOnly) ctx.subject.board(ctx, r.reveal);
     await ctx.speak(r.line);
     stones.forEach(o => { if (o !== target) o.remove(); });

@@ -17,12 +17,15 @@ export function draw(ctx, g, { heroId, time, pose = 'idle' }) {
     ctx.fillStyle = '#fff5d8'; ctx.beginPath(); ctx.ellipse(200, 440, 85, 30, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
   for (const note of g.notes) {
+    ctx.save();
+    if (note.played) ctx.globalAlpha = .35;
     if (!drawAsset(ctx, ART.games.beat?.note, note.x - 48, DRUM_Y - 48, 96, 96)) {
       ctx.fillStyle = colors[note.color]; ctx.strokeStyle = '#fff'; ctx.lineWidth = 5;
       ctx.beginPath(); ctx.arc(note.x, DRUM_Y, 48, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     }
     ctx.fillStyle = '#62566d'; ctx.textAlign = 'center'; ctx.font = 'bold 30px sans-serif';
     ctx.fillText(['●', '◆', '★'][note.color], note.x, DRUM_Y + 10);
+    ctx.restore();
   }
   if (g.pulse > 0) {
     ctx.strokeStyle = '#f1b34c'; ctx.lineWidth = 6;

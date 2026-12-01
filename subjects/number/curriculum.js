@@ -19,10 +19,9 @@ const N = n => ({ key: String(n), kind: 'num', n, value: n });
 const F = (a, op, b) => ({ key: `${a}${op}${b}`, kind: 'fact', a, op, b, value: op === '+' ? a + b : a - b });
 
 // pic = the thing that is counted on this island (a picture under assets/)
-// extra = the island's own play (compare: which side has more, next: what comes next)
 export const ISLANDS = {
-  1: { title: '영과 비교 섬', kind: 'num', units: [0, 1, 2, 3, 4, 5].map(N), trace: ['0', '1', '2', '3', '4', '5'], pic: 'pic/apple.webp', extra: 'compare' },
-  2: { title: '순서 섬', kind: 'num', units: [6, 7, 8, 9, 10].map(N), trace: ['6', '7', '8', '9', '10'], pic: 'theme/2/bee.webp', extra: 'next' },
+  1: { title: '영과 비교 섬', kind: 'num', units: [0, 1, 2, 3, 4, 5].map(N), trace: ['0', '1', '2', '3', '4', '5'], pic: 'pic/apple.webp' },
+  2: { title: '순서 섬', kind: 'num', units: [6, 7, 8, 9, 10].map(N), trace: ['6', '7', '8', '9', '10'], pic: 'theme/2/bee.webp' },
   3: { title: '열하나 섬', kind: 'num', units: [11, 12, 13, 14, 15].map(N), trace: ['11', '12', '13', '14', '15'], pic: 'pic/fish.webp' },
   4: { title: '스물 섬', kind: 'num', units: [16, 17, 18, 19, 20].map(N), trace: ['16', '17', '18', '19', '20'], pic: 'theme/4/peach.webp' },
   5: { title: '더하기 섬', kind: 'fact', units: [F(1, '+', 1), F(2, '+', 1), F(1, '+', 2), F(2, '+', 2), F(3, '+', 1), F(2, '+', 3)], trace: ['2', '3', '4', '5'], pic: 'theme/5/egg.webp' },
